@@ -26,6 +26,17 @@
       ],
       "date": "2026-12-13",
       "published": true
+    },
+        {
+      "id": "il2cppstudio",
+      "name": "IL2CPP Studio",
+      "description": "Type description here",
+      "category": "便利ツール",
+      "icon": "code",
+      "url": "./tools/IL2CPPStudio.html",
+      "tags": [],
+      "date": "2026-12-14",
+      "published": true
     }
   ]
 }
