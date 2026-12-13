@@ -27,14 +27,29 @@
       "date": "2026-12-13",
       "published": true
     },
-        {
+    {
       "id": "il2cppstudio.html",
       "name": "IL2CPP Studio",
       "description": "Type description here",
       "category": "便利ツール",
       "icon": "code",
       "url": "./tools/il2cppstudio.html",
-      "tags": ["文章"],
+      "tags": [
+        "文章"
+      ],
+      "date": "2026-12-14",
+      "published": true
+    },
+    {
+      "id": "swift-drop",
+      "name": "Swift Drop",
+      "description": "クラウドへのアップロード不要。ブラウザだけでiPhone・Android・Windowsを直接つなぎ、大容量ファイルも最高速でやり取りできるP2Pダイレクト転送＆チャットアプリ。スマホの共有シートからの直接保存にも対応しています。",
+      "category": "便利ツール",
+      "icon": "user",
+      "url": "./tools/swift-drop.html",
+      "tags": [
+        "ファイル転送"
+      ],
       "date": "2026-12-14",
       "published": true
     }
