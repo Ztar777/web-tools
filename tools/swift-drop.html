@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>SwiftDrop - クロスデバイス高速ファイル転送 &amp; チャット</title>
+  <meta name="description" content="iPhone・Android・Windows間で、あらゆるファイルをマルチチャネル並列P2P通信で超高速送受信できるファイル転送＆チャットツール。8桁コードやQRコードで安全にペアリングし、サーバーを介さずオリジナル画質のまま瞬時に共有できます。">
+  <title>SwiftDrop - 超高速クロスデバイスファイル転送 &amp; チャット</title>
   <style>
     /* ==========================================================================
        デザインシステム & カラー変数 (ライトモード / ダークモード対応)
@@ -148,6 +149,16 @@
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+
+    .turbo-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      letter-spacing: 0.02em;
     }
 
     .header-actions {
@@ -728,7 +739,7 @@
       height: 100%;
       background-color: var(--primary);
       border-radius: var(--radius-full);
-      transition: width 0.1s linear;
+      transition: width 0.08s linear;
     }
 
     /* タイムライン (チャット + 送受信ファイル) */
@@ -1238,11 +1249,11 @@
         height: 58px;
       }
 
-      .brand span {
+      .brand span.brand-name {
         font-size: 16px;
       }
 
-      .status-pill span.status-text-detail {
+      .turbo-badge {
         display: none;
       }
 
@@ -1305,7 +1316,8 @@
             <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
           </svg>
         </div>
-        <span>SwiftDrop</span>
+        <span class="brand-name">SwiftDrop</span>
+        <span class="turbo-badge">8x P2P</span>
       </div>
 
       <div class="header-actions">
@@ -1482,7 +1494,7 @@
             </div>
             <div class="dropzone-text">
               <h4>ファイルをドラッグ＆ドロップ、または選択して送信</h4>
-              <p>写真・動画・ドキュメント・ZIPなどすべての形式に対応（複数同時・最高速P2P転送）</p>
+              <p>容量無制限・全ファイル対応（8並列マルチストリーム超高速P2P転送）</p>
             </div>
           </div>
           <button id="selectFileBtn" class="btn btn-primary btn-sm" type="button" disabled>
@@ -1502,8 +1514,8 @@
                 <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
               </svg>
             </div>
-            <h3>高速ダイレクト転送 &amp; チャット</h3>
-            <p>デバイス同士を接続すると、画質劣化なしのオリジナルファイル送信とリアルタイムチャットがここに表示されます。</p>
+            <h3>制限なし・超高速ダイレクト転送 &amp; チャット</h3>
+            <p>8本の並列データチャネルを同時に使用し、大容量動画やフォルダ圧縮ファイルも限界速度で直接やり取りできます。</p>
           </div>
         </div>
 
@@ -1641,7 +1653,7 @@
         <h4 id="incomingPeerName" style="font-size:17px; font-weight:700; margin-bottom:4px;">相手デバイス</h4>
         <p id="incomingPeerDevice" style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">OS情報</p>
         <p style="font-size:13px; color:var(--text-secondary);">
-          このデバイスとの暗号化P2P通信およびファイル送受信を許可しますか？
+          このデバイスとの超高速暗号化P2P通信およびファイル送受信を許可しますか？
         </p>
       </div>
       <div class="modal-footer">
@@ -1663,7 +1675,6 @@
          外部ライブラリゼロで標準カメラが確実に読み取れるQRコードを生成します
          ======================================================================== */
       const PureQR = (() => {
-        // Galois Field GF(2^8) テーブル (原始多項式 0x11d)
         const EXP_TABLE = new Uint8Array(512);
         const LOG_TABLE = new Uint8Array(256);
         let x = 1;
@@ -1711,8 +1722,6 @@
           return res.slice(data.length);
         }
 
-        // Version 1〜6 (ECC Level M) パラメータ定義
-        // [version, size, totalDataCodewords, numBlocks, ecPerBlock, alignmentCenters]
         const VERSION_SPECS = [
           null,
           { v: 1, size: 21, dataBytes: 16, blocks: 1, ecBytes: 10, align: [] },
@@ -1723,13 +1732,11 @@
           { v: 6, size: 41, dataBytes: 108, blocks: 4, ecBytes: 16, align: [6, 34] }
         ];
 
-        // ECC-M + Mask 0 (000) の事前計算済み 15ビットフォーマット情報 (BCH + 0x5412 XOR)
-        const FORMAT_BITS_M_MASK0 = 0x5412 ^ 0x0000; // data=00_000 -> BCH=0000000000 -> XOR 0x5412 = 0x5412
+        const FORMAT_BITS_M_MASK0 = 0x5412;
 
         function encodeText(text) {
           const encoder = new TextEncoder();
           const rawBytes = encoder.encode(text);
-          // Byteモードヘッダ(4bit) + 文字数(8bit) = 2バイトのオーバーヘッド
           const neededBytes = rawBytes.length + 2;
 
           let spec = null;
@@ -1743,7 +1750,6 @@
             throw new Error('QRコードのデータ容量を超えています');
           }
 
-          // ビットストリーム構築 (Byte mode: 0100)
           const bits = [];
           const pushBits = (val, len) => {
             for (let i = len - 1; i >= 0; i--) {
@@ -1756,11 +1762,9 @@
           for (let i = 0; i < rawBytes.length; i++) {
             pushBits(rawBytes[i], 8);
           }
-          // 終端パターン (最大4ビット)
           const capacityBits = spec.dataBytes * 8;
           const termLen = Math.min(4, capacityBits - bits.length);
           pushBits(0, termLen);
-          // 8ビット境界までパディング
           while (bits.length % 8 !== 0) bits.push(0);
 
           const dataCodewords = new Uint8Array(spec.dataBytes);
@@ -1772,7 +1776,6 @@
             dataCodewords[i] = byteVal;
           }
 
-          // 埋め草コードワード (0xEC, 0x11)
           const padBytes = [0xec, 0x11];
           let padIdx = 0;
           for (let i = bits.length / 8; i < spec.dataBytes; i++) {
@@ -1780,7 +1783,6 @@
             padIdx++;
           }
 
-          // ブロック分割とReed-Solomon誤り訂正符号のインターリーブ
           const blockDataLen = Math.floor(spec.dataBytes / spec.blocks);
           const dataBlocks = [];
           const ecBlocks = [];
@@ -1804,7 +1806,6 @@
             }
           }
 
-          // マトリクス初期化 (-1: 未配置, 0: 白, 1: 黒)
           const size = spec.size;
           const grid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
           const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
@@ -1816,7 +1817,6 @@
             }
           };
 
-          // ファインダパターン (7x7) + セパレータ
           const placeFinder = (row, col) => {
             for (let r = -1; r <= 7; r++) {
               for (let c = -1; c <= 7; c++) {
@@ -1835,7 +1835,6 @@
           placeFinder(0, size - 7);
           placeFinder(size - 7, 0);
 
-          // アライメントパターン (5x5)
           if (spec.align.length > 0) {
             for (const rCenter of spec.align) {
               for (const cCenter of spec.align) {
@@ -1850,17 +1849,14 @@
             }
           }
 
-          // タイミングパターン
           for (let i = 8; i < size - 8; i++) {
             const bit = i % 2 === 0 ? 1 : 0;
             if (!isFunc[6][i]) setModule(6, i, bit, true);
             if (!isFunc[i][6]) setModule(i, 6, bit, true);
           }
 
-          // ダークモジュール
           setModule(size - 8, 8, 1, true);
 
-          // フォーマット情報エリアを機能領域として予約
           for (let i = 0; i < 9; i++) {
             if (!isFunc[8][i]) isFunc[8][i] = 1;
             if (!isFunc[i][8]) isFunc[i][8] = 1;
@@ -1870,13 +1866,12 @@
             isFunc[size - 1 - i][8] = 1;
           }
 
-          // データビットのジグザグ配置 + Mask 0 ((r + c) % 2 === 0) 適用
           let bitIdx = 0;
           const totalBits = finalCodewords.length * 8;
           let upward = true;
 
           for (let right = size - 1; right >= 1; right -= 2) {
-            if (right === 6) right = 5; // 垂直タイミング列をスキップ
+            if (right === 6) right = 5;
             for (let step = 0; step < size; step++) {
               const r = upward ? size - 1 - step : step;
               for (let dx = 0; dx < 2; dx++) {
@@ -1888,7 +1883,6 @@
                   bit = (cw >>> (7 - (bitIdx & 7))) & 1;
                   bitIdx++;
                 }
-                // Mask 0: (r + c) % 2 === 0 のとき反転
                 if ((r + c) % 2 === 0) bit ^= 1;
                 grid[r][c] = bit;
               }
@@ -1896,7 +1890,6 @@
             upward = !upward;
           }
 
-          // フォーマット情報ビットの書き込み (FORMAT_BITS_M_MASK0 = 0x5412)
           const fmt = FORMAT_BITS_M_MASK0;
           const fmtCoords1 = [
             [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
@@ -1925,7 +1918,7 @@
           const modules = grid.length;
           const quiet = 3;
           const total = modules + quiet * 2;
-          const pxSize = 352; // 高解像度描画
+          const pxSize = 352;
           canvas.width = pxSize;
           canvas.height = pxSize;
 
@@ -1953,7 +1946,6 @@
 
       /* ========================================================================
          2. Pure JavaScript 軽量 MQTT 3.1.1 over WebSocket シグナリングクライアント
-         サーバーレス(GitHub Pages)でブラウザ同士が自動発見・SDP交換するための通信層
          ======================================================================== */
       class PureMqttSignaling {
         constructor(brokers, onMessage, onStatusChange) {
@@ -2019,7 +2011,7 @@
         scheduleReconnect() {
           clearTimeout(this.reconnectTimer);
           this.brokerIndex++;
-          this.reconnectTimer = setTimeout(() => this.connect(), 2500);
+          this.reconnectTimer = setTimeout(() => this.connect(), 2000);
         }
 
         encodeUtf8(str) {
@@ -2061,9 +2053,9 @@
 
         sendConnectPacket() {
           const protoName = this.encodeUtf8('MQTT');
-          const protoLevel = new Uint8Array([0x04]); // MQTT 3.1.1
-          const connectFlags = new Uint8Array([0x02]); // Clean Session
-          const keepAlive = new Uint8Array([0x00, 0x3c]); // 60秒
+          const protoLevel = new Uint8Array([0x04]);
+          const connectFlags = new Uint8Array([0x02]);
+          const keepAlive = new Uint8Array([0x00, 0x3c]);
           const payload = this.encodeUtf8(this.clientId);
 
           const variableAndPayload = this.concatBytes(protoName, protoLevel, connectFlags, keepAlive, payload);
@@ -2106,7 +2098,6 @@
             const header = this.rxBuffer[0];
             const packetType = header >> 4;
 
-            // Remaining Length デコード
             let multiplier = 1;
             let remLen = 0;
             let idx = 1;
@@ -2124,14 +2115,13 @@
             }
 
             if (!completeVarInt || this.rxBuffer.length < idx + remLen) {
-              break; // パケット全体が揃うまで待機
+              break;
             }
 
             const body = this.rxBuffer.slice(idx, idx + remLen);
             this.rxBuffer = this.rxBuffer.slice(idx + remLen);
 
             if (packetType === 2) {
-              // CONNACK
               this.connected = true;
               this.onStatusChange('connected');
               for (const t of this.subscriptions) {
@@ -2139,16 +2129,15 @@
               }
               clearInterval(this.pingTimer);
               this.pingTimer = setInterval(() => {
-                this.sendRaw(new Uint8Array([0xc0, 0x00])); // PINGREQ
+                this.sendRaw(new Uint8Array([0xc0, 0x00]));
               }, 25000);
             } else if (packetType === 3) {
-              // PUBLISH
               const qos = (header >> 1) & 0x03;
               if (body.length >= 2) {
                 const topicLen = (body[0] << 8) | body[1];
                 let pos = 2 + topicLen;
                 const topic = new TextDecoder().decode(body.slice(2, pos));
-                if (qos > 0) pos += 2; // Packet ID スキップ
+                if (qos > 0) pos += 2;
                 const payloadStr = new TextDecoder().decode(body.slice(pos));
                 try {
                   const data = JSON.parse(payloadStr);
@@ -2346,7 +2335,6 @@
         btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
       });
 
-      // ダークモード・ライトモード管理
       function applyTheme(theme) {
         document.documentElement.setAttribute('data-theme', theme);
         localStorage.setItem('swiftdrop_theme', theme);
@@ -2364,7 +2352,6 @@
         applyTheme(current === 'dark' ? 'light' : 'dark');
       });
 
-      // アカウントUI更新
       function renderAccountHeader() {
         const acc = state.account;
         const initial = (acc.name.trim()[0] || 'U').toUpperCase();
@@ -2418,7 +2405,6 @@
 
       renderAccountHeader();
 
-      // モバイルタブ切り替え
       function switchMobileTab(tab) {
         state.activeMobileTab = tab;
         if (tab === 'connect') {
@@ -2446,7 +2432,6 @@
         state.myCode = generate8DigitCode();
         els.myCodeDisplay.textContent = format8DigitCode(state.myCode);
 
-        // QRコードには接続URL(パラメータ付き)を埋め込み、スマホ標準カメラからでもワンタップ起動可能にする
         let qrPayload = state.myCode;
         try {
           if (location.protocol.startsWith('http')) {
@@ -2482,13 +2467,11 @@
 
       els.regenCodeBtn.addEventListener('click', () => refreshMyCode(true));
 
-      // 相手コード入力整形
       els.peerCodeInput.addEventListener('input', (e) => {
         const digits = e.target.value.replace(/\D/g, '').slice(0, 8);
         e.target.value = digits.length > 4 ? digits.slice(0, 4) + ' ' + digits.slice(4) : digits;
       });
 
-      // QRコードカメラスキャナ
       let scannerStream = null;
       let scannerRaf = null;
 
@@ -2550,21 +2533,24 @@
       els.openScannerBtn.addEventListener('click', startQrScanner);
 
       /* ========================================================================
-         7. P2P WebRTC DataChannel 最高速通信エンジン
+         7. マルチチャネル並列 P2P WebRTC エンジン (最大8ストリーム同時稼働・制限解除)
          ======================================================================== */
+      const PARALLEL_STREAMS = 8; // 8本の並列DataChannelを同時に張って輻輳・帯域制限を突破
       const RTC_CONFIG = {
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
           { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
           { urls: 'stun:stun.cloudflare.com:3478' }
-        ]
+        ],
+        iceCandidatePoolSize: 10
       };
 
       let pc = null;
-      let dc = null;
+      let controlChannel = null;
+      let dataChannels = []; // 並列バイナリ転送用チャネル配列
       let activeSessionId = '';
 
-      // 同一ブラウザ別タブテスト用のBroadcastChannelフォールバック
       const broadcastChannel = new BroadcastChannel('swiftdrop_local_bus');
       broadcastChannel.onmessage = (e) => {
         const msg = e.data;
@@ -2580,7 +2566,6 @@
         broadcastChannel.postMessage({ topic, payload });
       }
 
-      // シグナリングクライアント初期化
       const signaling = new PureMqttSignaling(
         [
           'wss://broker.emqx.io:8084/mqtt',
@@ -2603,10 +2588,14 @@
       );
 
       function cleanupPeerConnection() {
-        if (dc) {
-          try { dc.close(); } catch (_) {}
-          dc = null;
+        if (controlChannel) {
+          try { controlChannel.close(); } catch (_) {}
+          controlChannel = null;
         }
+        for (const ch of dataChannels) {
+          try { ch.close(); } catch (_) {}
+        }
+        dataChannels = [];
         if (pc) {
           try { pc.close(); } catch (_) {}
           pc = null;
@@ -2646,21 +2635,29 @@
         };
 
         if (isInitiator) {
-          dc = pc.createDataChannel('swiftdrop-fast-channel', { ordered: true });
-          bindDataChannelEvents(dc);
+          // 制御・チャット用チャネル (順序保証)
+          const ctrl = pc.createDataChannel('swiftdrop-ctrl', { ordered: true });
+          bindControlChannel(ctrl);
+
+          // 8本の並列高速バイナリチャネル (順序不要=ヘッドオブラインブロッキングゼロ)
+          for (let i = 0; i < PARALLEL_STREAMS; i++) {
+            const ch = pc.createDataChannel(`swiftdrop-fast-${i}`, { ordered: false });
+            bindBinaryChannel(ch);
+          }
         } else {
           pc.ondatachannel = (event) => {
-            dc = event.channel;
-            bindDataChannelEvents(dc);
+            const ch = event.channel;
+            if (ch.label === 'swiftdrop-ctrl') {
+              bindControlChannel(ch);
+            } else if (ch.label.startsWith('swiftdrop-fast-')) {
+              bindBinaryChannel(ch);
+            }
           };
         }
       }
 
-      function bindDataChannelEvents(channel) {
-        channel.binaryType = 'arraybuffer';
-        // バッファ制御閾値 (512KB)
-        channel.bufferedAmountLowThreshold = 512 * 1024;
-
+      function bindControlChannel(channel) {
+        controlChannel = channel;
         channel.onopen = () => {
           state.isConnected = true;
           els.connectSubmitBtn.disabled = false;
@@ -2671,7 +2668,6 @@
             <span>コードで接続</span>
           `;
 
-          // 自分のプロフィール情報を即座に送信
           sendControlMessage({
             type: 'hello',
             account: state.account
@@ -2679,7 +2675,7 @@
 
           updateWorkspaceConnectionUI(true);
           switchMobileTab('workspace');
-          showToast('P2P暗号化ダイレクト接続が確立しました', 'success');
+          showToast('8並列P2P超高速接続が確立しました', 'success');
         };
 
         channel.onclose = () => {
@@ -2695,19 +2691,29 @@
               const msg = JSON.parse(event.data);
               handleDataControlMessage(msg);
             } catch (_) {}
-          } else if (event.data instanceof ArrayBuffer) {
+          }
+        };
+      }
+
+      function bindBinaryChannel(channel) {
+        channel.binaryType = 'arraybuffer';
+        // ハイスループット用バッファ閾値 (2MB)
+        channel.bufferedAmountLowThreshold = 2 * 1024 * 1024;
+        dataChannels.push(channel);
+
+        channel.onmessage = (event) => {
+          if (event.data instanceof ArrayBuffer) {
             handleIncomingBinaryChunk(event.data);
           }
         };
       }
 
       function sendControlMessage(obj) {
-        if (dc && dc.readyState === 'open') {
-          dc.send(JSON.stringify(obj));
+        if (controlChannel && controlChannel.readyState === 'open') {
+          controlChannel.send(JSON.stringify(obj));
         }
       }
 
-      // 発信側: 8桁コードを指定して接続開始
       async function initiateConnectionToCode(rawCode) {
         const code = rawCode.replace(/\D/g, '');
         if (code.length !== 8) {
@@ -2743,7 +2749,6 @@
 
         showToast('相手デバイスを呼び出しています...', 'info');
 
-        // 15秒応答がない場合のタイムアウト復帰
         setTimeout(() => {
           if (!state.isConnected && activeSessionId === sessionId) {
             els.connectSubmitBtn.disabled = false;
@@ -2764,7 +2769,6 @@
         initiateConnectionToCode(els.peerCodeInput.value);
       });
 
-      // 着信側: 接続承認処理
       async function acceptIncomingOffer(offerData) {
         closeModal('approvalModal');
         const { sessionId, replyTopic, sdp, account } = offerData;
@@ -2805,12 +2809,11 @@
         showToast('接続リクエストを拒否しました', 'info');
       });
 
-      // シグナリングメッセージのディスパッチ
       async function handleSignalingMessage(topic, data) {
         if (!data || data.senderId === state.account.id) return;
 
         if (data.type === 'offer' && topic === state.myTopic) {
-          if (state.isConnected) return; // すでに他と接続中
+          if (state.isConnected) return;
 
           if (state.account.requireApproval) {
             state.pendingOfferData = data;
@@ -2844,7 +2847,6 @@
         showToast('切断しました', 'info');
       });
 
-      // ワークスペースUIの有効/無効切り替え
       function updateWorkspaceConnectionUI(connected) {
         if (connected) {
           const peer = state.peerAccount || { name: '接続済みデバイス', device: 'Device', color: '#4496d3' };
@@ -2854,7 +2856,7 @@
           els.peerAvatar.textContent = (peer.name[0] || 'P').toUpperCase();
           els.peerAvatar.style.backgroundColor = peer.color || '#4496d3';
           els.peerNameDisplay.textContent = peer.name;
-          els.peerSubDisplay.innerHTML = `<span class="p2p-tag">● P2P最高速ダイレクト接続 (${escapeHtml(peer.device)})</span>`;
+          els.peerSubDisplay.innerHTML = `<span class="p2p-tag">● 8並列P2P超高速ダイレクト接続 (${escapeHtml(peer.device)})</span>`;
           els.disconnectBtn.style.display = 'inline-flex';
 
           els.dropzoneArea.classList.remove('disabled');
@@ -2883,12 +2885,12 @@
       }
 
       /* ========================================================================
-         8. 最高速チャンク分割ファイル転送 & 受信保存（通常DL & 共有シート）
+         8. 制限なし・8並列ストリーム超高速ファイル転送エンジン
          ======================================================================== */
-      const CHUNK_SIZE = 128 * 1024; // 128KB チャンク (WebRTC最高スループット最適化サイズ)
-      const MAX_BUFFERED_AMOUNT = 4 * 1024 * 1024; // 4MB バックプレッシャー上限
+      const CHUNK_SIZE = 256 * 1024; // 256KB 大容量チャンク (ブラウザSCTP限界スループット)
+      const MAX_CHANNEL_BUFFER = 16 * 1024 * 1024; // 16MB ハイウォーターマーク
       let fileSeqCounter = 1;
-      const incomingFiles = new Map(); // numericId -> { meta, chunks, receivedBytes, startTime }
+      const incomingFiles = new Map();
 
       function formatBytes(bytes) {
         if (bytes === 0) return '0 B';
@@ -2898,12 +2900,11 @@
       }
 
       function formatSpeed(bytes, durationMs) {
-        const sec = Math.max(durationMs / 1000, 0.05);
+        const sec = Math.max(durationMs / 1000, 0.02);
         const bps = bytes / sec;
         return formatBytes(bps) + '/s';
       }
 
-      // プログレスバー生成・更新
       function createProgressBar(id, fileName, directionLabel) {
         const item = document.createElement('div');
         item.className = 'transfer-progress-item';
@@ -2933,32 +2934,36 @@
         if (el) el.remove();
       }
 
-      // バックプレッシャー待機関数
-      function waitForBufferDrain(channel) {
-        return new Promise((resolve) => {
-          if (channel.bufferedAmount <= MAX_BUFFERED_AMOUNT || channel.readyState !== 'open') {
-            resolve();
-            return;
+      // 空き容量のある並列チャネルを即座に取得（全チャネル満杯時のみ最小待機）
+      async function getAvailableChannel(channels, startIndex) {
+        const len = channels.length;
+        for (let i = 0; i < len; i++) {
+          const ch = channels[(startIndex + i) % len];
+          if (ch.readyState === 'open' && ch.bufferedAmount < MAX_CHANNEL_BUFFER) {
+            return ch;
           }
-          const onLow = () => {
-            channel.removeEventListener('bufferedamountlow', onLow);
-            clearInterval(fallbackPoll);
-            resolve();
-          };
-          channel.addEventListener('bufferedamountlow', onLow);
-          const fallbackPoll = setInterval(() => {
-            if (channel.bufferedAmount <= MAX_BUFFERED_AMOUNT || channel.readyState !== 'open') {
-              channel.removeEventListener('bufferedamountlow', onLow);
-              clearInterval(fallbackPoll);
-              resolve();
+        }
+        // 全チャネルのバッファが16MBに達した場合のみ、いずれかが空くまで数ミリ秒待機
+        return new Promise((resolve) => {
+          const timer = setInterval(() => {
+            for (let i = 0; i < len; i++) {
+              const ch = channels[i];
+              if (ch.readyState !== 'open' || ch.bufferedAmount < MAX_CHANNEL_BUFFER) {
+                clearInterval(timer);
+                resolve(ch);
+                return;
+              }
             }
-          }, 20);
+          }, 4);
         });
       }
 
-      // ファイル送信メイン関数
+      // 8並列パイプライン・超高速ファイル送信
       async function sendFiles(fileList) {
-        if (!state.isConnected || !dc || dc.readyState !== 'open') {
+        const openChannels = dataChannels.filter(ch => ch.readyState === 'open');
+        const activePool = openChannels.length > 0 ? openChannels : (controlChannel ? [controlChannel] : []);
+
+        if (!state.isConnected || activePool.length === 0) {
           showToast('デバイスが接続されていません', 'error');
           return;
         }
@@ -2980,18 +2985,17 @@
             totalChunks
           });
 
-          createProgressBar(transferId, file.name, '送信中');
+          createProgressBar(transferId, file.name, '超高速送信中');
 
           let offset = 0;
           let chunkIndex = 0;
           let lastUiUpdate = 0;
 
           while (offset < file.size) {
-            if (!dc || dc.readyState !== 'open') break;
+            if (!state.isConnected) break;
 
-            if (dc.bufferedAmount > MAX_BUFFERED_AMOUNT) {
-              await waitForBufferDrain(dc);
-            }
+            const ch = await getAvailableChannel(activePool, chunkIndex);
+            if (!ch || ch.readyState !== 'open') break;
 
             const slice = file.slice(offset, offset + CHUNK_SIZE);
             const buf = await slice.arrayBuffer();
@@ -3003,26 +3007,37 @@
             view.setUint32(4, chunkIndex, false);
             packet.set(new Uint8Array(buf), 8);
 
-            dc.send(packet.buffer);
+            ch.send(packet.buffer);
 
             offset += buf.byteLength;
             chunkIndex++;
 
             const now = performance.now();
-            if (now - lastUiUpdate > 80 || offset >= file.size) {
+            if (now - lastUiUpdate > 60 || offset >= file.size) {
               lastUiUpdate = now;
               updateProgressBar(transferId, offset / Math.max(file.size, 1), formatSpeed(offset, now - startTime));
             }
           }
 
           // 0バイトファイル対応
-          if (file.size === 0 && dc && dc.readyState === 'open') {
+          if (file.size === 0 && activePool[0] && activePool[0].readyState === 'open') {
             const emptyPacket = new Uint8Array(8);
             const view = new DataView(emptyPacket.buffer);
             view.setUint32(0, numericId, false);
             view.setUint32(4, 0, false);
-            dc.send(emptyPacket.buffer);
+            activePool[0].send(emptyPacket.buffer);
           }
+
+          // 全並列チャネルの送信バッファが空になるのを待機して完了通知
+          await new Promise((resolve) => {
+            const waitFlush = setInterval(() => {
+              const pending = activePool.reduce((sum, c) => sum + (c.readyState === 'open' ? c.bufferedAmount : 0), 0);
+              if (pending === 0 || !state.isConnected) {
+                clearInterval(waitFlush);
+                resolve();
+              }
+            }, 10);
+          });
 
           const totalDuration = performance.now() - startTime;
           sendControlMessage({
@@ -3045,7 +3060,7 @@
         }
       }
 
-      // 受信バイナリチャンク処理
+      // 受信バイナリチャンク処理（並列順不同到着をインデックス位置に高速格納）
       function handleIncomingBinaryChunk(arrayBuffer) {
         if (arrayBuffer.byteLength < 8) return;
         const view = new DataView(arrayBuffer);
@@ -3056,11 +3071,14 @@
         const entry = incomingFiles.get(numericId);
         if (!entry) return;
 
-        entry.chunks[chunkIndex] = payload;
-        entry.receivedBytes += payload.byteLength;
+        if (!entry.chunks[chunkIndex]) {
+          entry.chunks[chunkIndex] = payload;
+          entry.receivedBytes += payload.byteLength;
+          entry.receivedCount++;
+        }
 
         const now = performance.now();
-        if (now - entry.lastUiUpdate > 80 || entry.receivedBytes >= entry.meta.size) {
+        if (now - entry.lastUiUpdate > 60 || entry.receivedBytes >= entry.meta.size) {
           entry.lastUiUpdate = now;
           updateProgressBar(
             entry.meta.transferId,
@@ -3068,15 +3086,42 @@
             formatSpeed(entry.receivedBytes, now - entry.startTime)
           );
         }
+
+        // file-done が既に届いており、かつ全チャンクが揃った場合は即座に組み立て完了
+        if (entry.doneSignaled && entry.receivedCount >= entry.meta.totalChunks) {
+          finalizeIncomingFile(numericId);
+        }
       }
 
-      // 制御メッセージ処理 (チャット・ファイルメタ・プロフィール)
+      function finalizeIncomingFile(numericId) {
+        const entry = incomingFiles.get(numericId);
+        if (!entry) return;
+        incomingFiles.delete(numericId);
+        removeProgressBar(entry.meta.transferId);
+
+        const totalDuration = performance.now() - entry.startTime;
+        const blob = new Blob(entry.chunks, { type: entry.meta.mimeType });
+
+        appendFileMessage({
+          direction: 'incoming',
+          senderName: state.peerAccount ? state.peerAccount.name : '相手',
+          name: entry.meta.name,
+          size: entry.meta.size,
+          mimeType: entry.meta.mimeType,
+          blob,
+          speedText: formatSpeed(entry.meta.size, totalDuration)
+        });
+
+        notifyUnreadIfHidden();
+        showToast(`ファイル「${entry.meta.name}」を受信しました`, 'success');
+      }
+
       function handleDataControlMessage(msg) {
         if (msg.type === 'hello' || msg.type === 'profile-update') {
           state.peerAccount = msg.account;
           updateWorkspaceConnectionUI(true);
           if (msg.type === 'hello') {
-            appendSystemNotice(`${msg.account.name} (${msg.account.device}) と接続しました`);
+            appendSystemNotice(`${msg.account.name} (${msg.account.device}) と8並列P2P接続しました`);
           }
         } else if (msg.type === 'chat') {
           appendChatMessage({
@@ -3091,31 +3136,19 @@
             meta: msg,
             chunks: new Array(msg.totalChunks),
             receivedBytes: 0,
+            receivedCount: 0,
+            doneSignaled: false,
             startTime: performance.now(),
             lastUiUpdate: 0
           });
-          createProgressBar(msg.transferId, msg.name, '受信中');
+          createProgressBar(msg.transferId, msg.name, '超高速受信中');
         } else if (msg.type === 'file-done') {
           const entry = incomingFiles.get(msg.numericId);
           if (!entry) return;
-          incomingFiles.delete(msg.numericId);
-          removeProgressBar(entry.meta.transferId);
-
-          const totalDuration = performance.now() - entry.startTime;
-          const blob = new Blob(entry.chunks, { type: entry.meta.mimeType });
-
-          appendFileMessage({
-            direction: 'incoming',
-            senderName: state.peerAccount ? state.peerAccount.name : '相手',
-            name: entry.meta.name,
-            size: entry.meta.size,
-            mimeType: entry.meta.mimeType,
-            blob,
-            speedText: formatSpeed(entry.meta.size, totalDuration)
-          });
-
-          notifyUnreadIfHidden();
-          showToast(`ファイル「${entry.meta.name}」を受信しました`, 'success');
+          entry.doneSignaled = true;
+          if (entry.receivedCount >= entry.meta.totalChunks) {
+            finalizeIncomingFile(msg.numericId);
+          }
         }
       }
 
@@ -3201,7 +3234,6 @@
         scrollTimelineToBottom();
       }
 
-      // 共有シート（iOS / Android Web Share API）対応判定
       function canUseShareSheet(fileObj) {
         try {
           return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [fileObj] }));
@@ -3247,7 +3279,6 @@
         const card = document.createElement('div');
         card.className = 'file-card';
 
-        // 画像の場合はサムネイルプレビューを表示
         if (mimeType && mimeType.startsWith('image/')) {
           const imgUrl = URL.createObjectURL(blob);
           const img = document.createElement('img');
@@ -3277,7 +3308,6 @@
         `;
         card.appendChild(mainRow);
 
-        // アクションボタン（通常ダウンロード & スマホ共有シート）
         const actions = document.createElement('div');
         actions.className = 'file-actions';
 
@@ -3364,7 +3394,6 @@
         }
       });
 
-      // チャット送信
       function submitChatMessage() {
         if (!state.isConnected) return;
         const text = els.chatInput.value.trim();
@@ -3412,13 +3441,11 @@
         signaling.connect();
         await refreshMyCode(false);
 
-        // QRコード読み取りなどで ?code=12345678 付きで開かれた場合は自動接続
         try {
           const params = new URLSearchParams(location.search);
           const urlCode = (params.get('code') || '').replace(/\D/g, '');
           if (urlCode.length === 8 && urlCode !== state.myCode) {
             els.peerCodeInput.value = format8DigitCode(urlCode);
-            // URLパラメータをクリーンアップ
             window.history.replaceState({}, document.title, location.pathname);
             setTimeout(() => initiateConnectionToCode(urlCode), 800);
           }
