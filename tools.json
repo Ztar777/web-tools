@@ -13,7 +13,7 @@
   },
   "tools": [
     {
-      "id": "character-counter",
+      "id": "character-counter.html",
       "name": "文字数カウンター",
       "description": "文章の文字数や行数を数えます。",
       "category": "テキスト・文字列",
