@@ -1,0 +1,2916 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PS99 Flip Desk | Pet Simulator 99 転売・取引管理ツール</title>
+  <style>
+    /* ==========================================================================
+       CSS Variables & Design Tokens (Light & Dark Mode)
+       ========================================================================== */
+    :root {
+      --primary: #4496d3;
+      --primary-hover: #3382bd;
+      --primary-soft: rgba(68, 150, 211, 0.1);
+      --primary-border: rgba(68, 150, 211, 0.28);
+
+      --bg-body: #f5f7fa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f0f3f7;
+      --bg-hover: #f8fafc;
+
+      --text-main: #1e293b;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+
+      --border-color: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.11);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.11);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.12);
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.1);
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-theme="dark"] {
+      --primary: #4496d3;
+      --primary-hover: #58a6e0;
+      --primary-soft: rgba(68, 150, 211, 0.16);
+      --primary-border: rgba(68, 150, 211, 0.35);
+
+      --bg-body: #0e1319;
+      --bg-surface: #151c24;
+      --bg-subtle: #1c2530;
+      --bg-hover: #1f2936;
+
+      --text-main: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --border-color: #25303d;
+      --border-strong: #334155;
+
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.14);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.14);
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.3);
+      --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    /* ==========================================================================
+       Reset & Base Typography
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      line-height: 1.55;
+      transition: background-color var(--transition), color var(--transition);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    /* ==========================================================================
+       Layout Structure
+       ========================================================================== */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm);
+      transition: background-color var(--transition), border-color var(--transition);
+    }
+
+    .header-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 0.85rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background-color: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform var(--transition), background-color var(--transition);
+    }
+
+    .brand:hover .brand-icon {
+      transform: translateY(-1px);
+    }
+
+    .brand-text h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .brand-text p {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+    }
+
+    /* ==========================================================================
+       Buttons & Interactive Controls
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.55rem 0.95rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-weight: 600;
+      min-height: 40px;
+      transition: transform var(--transition), background-color var(--transition), border-color var(--transition), box-shadow var(--transition), color var(--transition);
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(68, 150, 211, 0.28);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+      box-shadow: 0 4px 12px rgba(68, 150, 211, 0.35);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .btn-subtle {
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    .btn-subtle:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .btn-success-soft {
+      background-color: var(--success-soft);
+      color: var(--success);
+    }
+
+    .btn-success-soft:hover:not(:disabled) {
+      background-color: var(--success);
+      color: #ffffff;
+    }
+
+    .btn-danger-soft {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .btn-danger-soft:hover:not(:disabled) {
+      background-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-icon {
+      padding: 0.5rem;
+      width: 40px;
+      height: 40px;
+    }
+
+    .btn-sm {
+      padding: 0.35rem 0.65rem;
+      font-size: 0.8rem;
+      min-height: 32px;
+    }
+
+    .btn-sm.btn-icon {
+      width: 32px;
+      height: 32px;
+      padding: 0.35rem;
+    }
+
+    /* ==========================================================================
+       KPI Summary Grid
+       ========================================================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .kpi-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1.15rem 1.25rem;
+      box-shadow: var(--shadow-sm);
+      transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--primary-border);
+    }
+
+    .kpi-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text-secondary);
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+
+    .kpi-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background-color: var(--bg-subtle);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .kpi-icon.success {
+      background-color: var(--success-soft);
+      color: var(--success);
+    }
+
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-value.positive {
+      color: var(--success);
+    }
+
+    .kpi-value.negative {
+      color: var(--danger);
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       Main Workspace Grid
+       ========================================================================== */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 430px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      transition: background-color var(--transition), border-color var(--transition);
+    }
+
+    .card-header {
+      padding: 1.1rem 1.35rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .card-title svg {
+      color: var(--primary);
+    }
+
+    .card-body {
+      padding: 1.35rem;
+    }
+
+    /* ==========================================================================
+       Tabs (Calculator vs Live RAP Lookup)
+       ========================================================================== */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background-color: var(--bg-subtle);
+      padding: 0.25rem;
+      border-radius: var(--radius-sm);
+      margin-bottom: 1.25rem;
+    }
+
+    .tab-btn {
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      transition: all var(--transition);
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      background-color: var(--bg-surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       Forms & Inputs
+       ========================================================================== */
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+      margin-bottom: 1rem;
+    }
+
+    .form-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 0.35rem;
+    }
+
+    .parsed-hint {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .input-control {
+      width: 100%;
+      min-height: 42px;
+      padding: 0.55rem 0.85rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 0.9rem;
+      transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
+    }
+
+    .input-control:hover {
+      border-color: var(--border-strong);
+    }
+
+    .input-control:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .input-with-suffix {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-with-suffix .input-control {
+      padding-right: 3.4rem;
+    }
+
+    .input-suffix {
+      position: absolute;
+      right: 0.8rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .quick-unit-chips {
+      display: flex;
+      gap: 0.35rem;
+      margin-top: 0.35rem;
+    }
+
+    .unit-chip {
+      padding: 0.15rem 0.5rem;
+      border-radius: 5px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all var(--transition);
+    }
+
+    .unit-chip:hover {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    /* ==========================================================================
+       Target Max Buy Guide Box
+       ========================================================================== */
+    .guide-box {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .guide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .guide-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .target-roi-input {
+      width: 64px;
+      padding: 0.2rem 0.4rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      text-align: right;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .guide-result {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .guide-price {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .guide-apply-btn {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--primary);
+      padding: 0.2rem 0.5rem;
+      border-radius: 5px;
+      background-color: var(--primary-soft);
+      transition: all var(--transition);
+    }
+
+    .guide-apply-btn:hover {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       Calculation Result Panel
+       ========================================================================== */
+    .calc-result-box {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1.1rem;
+      margin-top: 0.5rem;
+      margin-bottom: 1.15rem;
+    }
+
+    .calc-main-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 0.85rem;
+      margin-bottom: 0.85rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .calc-main-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .calc-main-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .calc-main-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .calc-main-value.positive {
+      color: var(--success);
+    }
+
+    .calc-main-value.negative {
+      color: var(--danger);
+    }
+
+    .calc-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.65rem;
+    }
+
+    .calc-meta-item {
+      background-color: var(--bg-surface);
+      padding: 0.55rem 0.65rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+    }
+
+    .calc-meta-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-bottom: 0.15rem;
+    }
+
+    .calc-meta-val {
+      font-size: 0.875rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       Live RAP Lookup Panel
+       ========================================================================== */
+    .rap-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .rap-filter-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+    }
+
+    .rap-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      padding: 0.45rem 0.65rem;
+      background-color: var(--bg-subtle);
+      border-radius: 6px;
+      margin-bottom: 0.75rem;
+    }
+
+    .rap-list {
+      max-height: 410px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding-right: 0.15rem;
+    }
+
+    .rap-list::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .rap-list::-webkit-scrollbar-thumb {
+      background-color: var(--border-strong);
+      border-radius: 99px;
+    }
+
+    .rap-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 0.85rem;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      text-align: left;
+      transition: all var(--transition);
+    }
+
+    .rap-item:hover {
+      border-color: var(--primary);
+      background-color: var(--primary-soft);
+      transform: translateX(2px);
+    }
+
+    .rap-item-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .rap-item-name {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 0.25rem;
+    }
+
+    .rap-item-tags {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .rap-item-price {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .rap-price-short {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rap-price-exact {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       Variant & Status Badges (Minimalist Dot + Text)
+       ========================================================================== */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--text-muted);
+    }
+
+    .badge[data-variant="Golden"] .badge-dot,
+    .badge[data-variant="Shiny Golden"] .badge-dot {
+      background-color: #eab308;
+    }
+
+    .badge[data-variant="Rainbow"] .badge-dot,
+    .badge[data-variant="Shiny Rainbow"] .badge-dot {
+      background-color: #ec4899;
+    }
+
+    .badge[data-variant="Shiny"] .badge-dot {
+      background-color: var(--primary);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 99px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    .status-pill.holding {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .status-pill.sold {
+      background-color: var(--success-soft);
+      color: var(--success);
+    }
+
+    /* ==========================================================================
+       Ledger Toolbar & Table / Responsive List
+       ========================================================================== */
+    .ledger-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      background-color: var(--bg-subtle);
+      padding: 0.25rem;
+      border-radius: var(--radius-sm);
+    }
+
+    .filter-pill {
+      padding: 0.38rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      transition: all var(--transition);
+    }
+
+    .filter-pill:hover {
+      color: var(--text-main);
+    }
+
+    .filter-pill.active {
+      background-color: var(--bg-surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .ledger-search-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex: 1;
+      min-width: 220px;
+      max-width: 380px;
+    }
+
+    .ledger-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    .ledger-table th {
+      padding: 0.75rem 0.85rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+
+    .ledger-table td {
+      padding: 0.9rem 0.85rem;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.875rem;
+      vertical-align: middle;
+      transition: background-color var(--transition);
+    }
+
+    .ledger-table tbody tr:hover td {
+      background-color: var(--bg-hover);
+    }
+
+    .ledger-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .item-cell-title {
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 0.2rem;
+    }
+
+    .item-cell-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .num-cell {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .num-sub {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .profit-text {
+      font-weight: 700;
+    }
+
+    .profit-text.positive {
+      color: var(--success);
+    }
+
+    .profit-text.negative {
+      color: var(--danger);
+    }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.35rem;
+    }
+
+    /* Mobile Card View for Ledger (Hidden on Desktop) */
+    .ledger-mobile-list {
+      display: none;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .mobile-ledger-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      transition: border-color var(--transition);
+    }
+
+    .mobile-ledger-card:hover {
+      border-color: var(--primary-border);
+    }
+
+    .mobile-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .mobile-card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.6rem;
+      padding: 0.75rem;
+      background-color: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      margin-bottom: 0.75rem;
+    }
+
+    .mobile-stat-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .mobile-stat-val {
+      font-size: 0.875rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mobile-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    /* ==========================================================================
+       Empty State
+       ========================================================================== */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1.25rem;
+      color: var(--text-secondary);
+    }
+
+    .empty-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 0.85rem;
+      border-radius: 12px;
+      background-color: var(--bg-subtle);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .empty-state h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 0.35rem;
+    }
+
+    .empty-state p {
+      font-size: 0.85rem;
+      max-width: 360px;
+      margin: 0 auto 1.1rem;
+    }
+
+    /* ==========================================================================
+       Modals & Toast Notification (No alert/confirm)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background-color: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      animation: fadeIn 0.18s ease;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 440px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 1.1rem 1.35rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-header h3 {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 1.35rem;
+    }
+
+    .modal-footer {
+      padding: 0.95rem 1.35rem;
+      background-color: var(--bg-subtle);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.6rem;
+    }
+
+    .toast-container {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.75rem 1rem;
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      font-size: 0.85rem;
+      font-weight: 600;
+      animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .toast.success {
+      border-left-color: var(--success);
+    }
+
+    .toast.danger {
+      border-left-color: var(--danger);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       Spin Animation for Sync Icon
+       ========================================================================== */
+    .spin {
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ==========================================================================
+       Responsive Breakpoints (Tablet & Mobile)
+       ========================================================================== */
+    @media (max-width: 1080px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .header-inner {
+        padding: 0.75rem 1rem;
+      }
+
+      .brand-text p {
+        display: none;
+      }
+
+      .btn-label-hide-mobile {
+        display: none;
+      }
+
+      .container {
+        padding: 1rem 0.9rem 2.5rem;
+      }
+
+      .kpi-grid {
+        gap: 0.75rem;
+      }
+
+      .kpi-card {
+        padding: 0.95rem 1rem;
+      }
+
+      .kpi-value {
+        font-size: 1.25rem;
+      }
+
+      .ledger-table-wrap {
+        display: none;
+      }
+
+      .ledger-mobile-list {
+        display: flex;
+      }
+
+      .ledger-search-wrap {
+        max-width: 100%;
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+
+      .calc-meta-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- ========================================================================
+       Top Sticky Header
+       ======================================================================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <!-- Custom Geometric Gem & Trend SVG Icon -->
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3h12l4 6-10 13L2 9Z" />
+            <path d="M11 3 8 9l4 13 4-13-3-6" />
+            <path d="M2 9h20" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>PS99 Flip Desk</h1>
+          <p>Pet Simulator 99 転売利益計算・取引管理</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" id="btnExportJson" title="データをJSON形式で保存">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span class="btn-label-hide-mobile">バックアップ</span>
+        </button>
+
+        <button type="button" class="btn btn-secondary" id="btnImportJson" title="JSONファイルから復元">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <span class="btn-label-hide-mobile">復元</span>
+        </button>
+        <input type="file" id="fileImportInput" accept=".json" style="display:none" />
+
+        <button type="button" class="btn btn-secondary btn-icon" id="btnThemeToggle" aria-label="テーマ切り替え" title="ライト／ダークモード切り替え">
+          <!-- Sun Icon (shown in dark mode) -->
+          <svg id="iconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2" /><path d="M12 20v2" />
+            <path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" />
+            <path d="M2 12h2" /><path d="M20 12h2" />
+            <path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+          </svg>
+          <!-- Moon Icon (shown in light mode) -->
+          <svg id="iconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       Main Content
+       ======================================================================== -->
+  <main class="container">
+    <!-- KPI Summary Cards -->
+    <section class="kpi-grid" aria-label="取引サマリー">
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span>累計確定純利益</span>
+          <div class="kpi-icon success">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+              <polyline points="16 7 22 7 22 13" />
+            </svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpiTotalProfit">0</div>
+        <div class="kpi-sub" id="kpiTotalProfitSub">手数料控除後の合計利益</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span>現在の在庫仕入総額</span>
+          <div class="kpi-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+              <path d="m3.3 7 8.7 5 8.7-5" />
+              <path d="M12 22V12" />
+            </svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpiHoldingCost">0</div>
+        <div class="kpi-sub" id="kpiHoldingCount">保有中: 0件</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span>在庫の見込み純利益</span>
+          <div class="kpi-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 6v6l4 2" />
+            </svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpiExpectedProfit">0</div>
+        <div class="kpi-sub">目標売価で売却した場合</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span>平均利益率 (ROI)</span>
+          <div class="kpi-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="5" x2="5" y2="19" />
+              <circle cx="6.5" cy="6.5" r="2.5" />
+              <circle cx="17.5" cy="17.5" r="2.5" />
+            </svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpiAvgRoi">0.0%</div>
+        <div class="kpi-sub" id="kpiCompletedCount">売却完了: 0件</div>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="workspace-grid">
+      <!-- Left Column: Calculator & Live RAP Lookup -->
+      <section class="card" aria-label="転売シミュレーターと相場検索">
+        <div class="card-header">
+          <div class="card-title">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="16" height="20" x="4" y="2" rx="2" />
+              <line x1="8" x2="16" y1="6" y2="6" />
+              <line x1="16" x2="16" y1="14" y2="18" />
+              <path d="M16 10h.01" /><path d="M12 10h.01" /><path d="M8 10h.01" />
+              <path d="M12 14h.01" /><path d="M8 14h.01" />
+              <path d="M12 18h.01" /><path d="M8 18h.01" />
+            </svg>
+            <span>転売ツール</span>
+          </div>
+          <span class="badge">単位: k / m / b / t 対応</span>
+        </div>
+
+        <div class="card-body">
+          <!-- Mode Switcher Tabs -->
+          <div class="tab-bar" role="tablist">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="calculator">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="2" x2="12" y2="22" />
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+              </svg>
+              利益シミュレーター
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="rap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              公式RAP相場検索
+            </button>
+          </div>
+
+          <!-- TAB 1: Profit & Flip Calculator -->
+          <div class="tab-panel active" id="panel-calculator">
+            <form id="calcForm" novalidate>
+              <div class="form-row">
+                <div>
+                  <label class="form-label" for="calcItemName">アイテム / ペット名</label>
+                  <input type="text" id="calcItemName" class="input-control" placeholder="例: Huge Happy Rock" />
+                </div>
+                <div>
+                  <label class="form-label" for="calcVariant">属性 / バリアント</label>
+                  <select id="calcVariant" class="input-control">
+                    <option value="Normal">Normal (通常)</option>
+                    <option value="Golden">Golden</option>
+                    <option value="Rainbow">Rainbow</option>
+                    <option value="Shiny">Shiny</option>
+                    <option value="Shiny Golden">Shiny Golden</option>
+                    <option value="Shiny Rainbow">Shiny Rainbow</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="calcRap">
+                  <span>現在のRAP (相場単価)</span>
+                  <span class="parsed-hint" id="hintRap">0 Gems</span>
+                </label>
+                <div class="input-with-suffix">
+                  <input type="text" id="calcRap" class="input-control" placeholder="例: 45m" autocomplete="off" />
+                  <span class="input-suffix">GEMS</span>
+                </div>
+                <div class="quick-unit-chips">
+                  <button type="button" class="unit-chip" data-target="calcRap" data-suffix="k">+k (千)</button>
+                  <button type="button" class="unit-chip" data-target="calcRap" data-suffix="m">+m (百万)</button>
+                  <button type="button" class="unit-chip" data-target="calcRap" data-suffix="b">+b (十億)</button>
+                  <button type="button" class="unit-chip" data-target="calcRap" data-suffix="t">+t (一兆)</button>
+                </div>
+              </div>
+
+              <!-- Target ROI Max Buy Price Helper -->
+              <div class="guide-box">
+                <div class="guide-top">
+                  <span class="guide-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <circle cx="12" cy="12" r="6" />
+                      <circle cx="12" cy="12" r="2" />
+                    </svg>
+                    目標利益率からの仕入れ上限目安
+                  </span>
+                  <label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.75rem;color:var(--text-secondary);">
+                    目標ROI
+                    <input type="number" id="calcTargetRoi" class="target-roi-input" value="15" min="1" max="500" />%
+                  </label>
+                </div>
+                <div class="guide-result">
+                  <span class="guide-price" id="maxBuyGuideText">RAPを入力すると算出</span>
+                  <button type="button" class="guide-apply-btn" id="btnApplyMaxBuy" style="display:none">仕入れ値に反映</button>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div>
+                  <label class="form-label" for="calcBuyPrice">
+                    <span>仕入れ単価</span>
+                    <span class="parsed-hint" id="hintBuy">0</span>
+                  </label>
+                  <div class="input-with-suffix">
+                    <input type="text" id="calcBuyPrice" class="input-control" placeholder="例: 38m" autocomplete="off" />
+                    <span class="input-suffix">BUY</span>
+                  </div>
+                </div>
+                <div>
+                  <label class="form-label" for="calcSellPrice">
+                    <span>販売予定単価</span>
+                    <span class="parsed-hint" id="hintSell">0</span>
+                  </label>
+                  <div class="input-with-suffix">
+                    <input type="text" id="calcSellPrice" class="input-control" placeholder="例: 45m" autocomplete="off" />
+                    <span class="input-suffix">SELL</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div>
+                  <label class="form-label" for="calcQty">数量 (個数)</label>
+                  <input type="number" id="calcQty" class="input-control" value="1" min="1" max="999999" />
+                </div>
+                <div>
+                  <label class="form-label" for="calcTax">ブース手数料 (%)</label>
+                  <input type="number" id="calcTax" class="input-control" value="1" min="0" max="50" step="0.1" />
+                </div>
+              </div>
+
+              <!-- Real-time Result Box -->
+              <div class="calc-result-box">
+                <div class="calc-main-row">
+                  <div>
+                    <div class="calc-main-label">見込み純利益 (合計)</div>
+                    <div class="calc-main-sub" id="calcTaxDeductionText">手数料控除: 0 Gems</div>
+                  </div>
+                  <div class="calc-main-value" id="calcNetProfit">0</div>
+                </div>
+                <div class="calc-meta-grid">
+                  <div class="calc-meta-item">
+                    <div class="calc-meta-label">利益率 (ROI)</div>
+                    <div class="calc-meta-val" id="calcRoi">0.0%</div>
+                  </div>
+                  <div class="calc-meta-item">
+                    <div class="calc-meta-label">1個あたり利益</div>
+                    <div class="calc-meta-val" id="calcUnitProfit">0</div>
+                  </div>
+                  <div class="calc-meta-item">
+                    <div class="calc-meta-label">仕入れ vs RAP</div>
+                    <div class="calc-meta-val" id="calcRapDiff">-</div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:0.65rem;">
+                <button type="submit" class="btn btn-primary" style="flex:1;">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  台帳に在庫追加
+                </button>
+                <button type="button" class="btn btn-secondary" id="btnResetCalc">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- TAB 2: Live RAP Lookup (Big Games API) -->
+          <div class="tab-panel" id="panel-rap">
+            <div class="rap-toolbar">
+              <input type="text" id="rapSearchInput" class="input-control" placeholder="英語名で検索 (例: Huge, Titanic, Super Magnet...)" />
+              <div class="rap-filter-row">
+                <select id="rapCategoryFilter" class="input-control">
+                  <option value="ALL">すべてのカテゴリ</option>
+                  <option value="Pet">Pet (ペット)</option>
+                  <option value="Egg">Egg (エッグ)</option>
+                  <option value="Enchant">Enchant (エンチャント)</option>
+                  <option value="Potion">Potion (ポーション)</option>
+                  <option value="Misc">Misc (その他アイテム)</option>
+                  <option value="Hoverboard">Hoverboard</option>
+                  <option value="Booth">Booth</option>
+                  <option value="Ultimate">Ultimate</option>
+                  <option value="Charm">Charm</option>
+                </select>
+                <select id="rapVariantFilter" class="input-control">
+                  <option value="ALL">すべての属性</option>
+                  <option value="Normal">Normal</option>
+                  <option value="Golden">Golden</option>
+                  <option value="Rainbow">Rainbow</option>
+                  <option value="Shiny">Shiny系すべて</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="rap-status-bar">
+              <span id="rapStatusText">公式RAPデータを取得できます</span>
+              <button type="button" class="btn btn-subtle btn-sm" id="btnFetchRap">
+                <svg id="rapSyncIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                </svg>
+                最新RAP取得
+              </button>
+            </div>
+
+            <div class="rap-list" id="rapResultList">
+              <div class="empty-state" style="padding:2rem 1rem;">
+                <p style="margin-bottom:0.75rem;">「最新RAP取得」を押すと、Big Games公式APIから最新の相場一覧を読み込みます。</p>
+                <button type="button" class="btn btn-primary btn-sm" id="btnFetchRapEmpty">RAPデータを読み込む</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Flip & Inventory Ledger -->
+      <section class="card" aria-label="取引・在庫管理台帳">
+        <div class="card-header">
+          <div class="card-title">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="16" y1="13" x2="8" y2="13" />
+              <line x1="16" y1="17" x2="8" y2="17" />
+              <polyline points="10 9 9 9 8 9" />
+            </svg>
+            <span>転売・在庫台帳</span>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:0.45rem;">
+            <button type="button" class="btn btn-subtle btn-sm" id="btnLoadDemo">サンプル読込</button>
+            <button type="button" class="btn btn-danger-soft btn-sm" id="btnClearAll">全消去</button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <!-- Ledger Filters & Search -->
+          <div class="ledger-controls">
+            <div class="filter-pills" role="group" aria-label="ステータス絞り込み">
+              <button type="button" class="filter-pill active" data-filter="ALL">すべて</button>
+              <button type="button" class="filter-pill" data-filter="holding">在庫中</button>
+              <button type="button" class="filter-pill" data-filter="sold">売却済</button>
+            </div>
+
+            <div class="ledger-search-wrap">
+              <input type="text" id="ledgerSearchInput" class="input-control" style="min-height:36px;font-size:0.85rem;" placeholder="台帳内を検索..." />
+              <select id="ledgerSortSelect" class="input-control" style="min-height:36px;font-size:0.85rem;width:auto;">
+                <option value="newest">新しい順</option>
+                <option value="profitDesc">利益が高い順</option>
+                <option value="roiDesc">利益率が高い順</option>
+                <option value="buyDesc">仕入れ額が高い順</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Desktop Table View -->
+          <div class="ledger-table-wrap" id="ledgerTableWrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>アイテム / 属性</th>
+                  <th>状態</th>
+                  <th>仕入れ総額</th>
+                  <th>目標 / 確定売価</th>
+                  <th>純利益 (手取り)</th>
+                  <th style="text-align:right;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Card View -->
+          <div class="ledger-mobile-list" id="ledgerMobileList"></div>
+
+          <!-- Empty State -->
+          <div class="empty-state" id="ledgerEmptyState" style="display:none;">
+            <div class="empty-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="18" height="18" x="3" y="3" rx="2" />
+                <path d="M3 9h18" />
+                <path d="M9 21V9" />
+              </svg>
+            </div>
+            <h3>取引データがありません</h3>
+            <p>左側の利益シミュレーターからアイテムを登録するか、サンプルデータを読み込んで操作をお試しください。</p>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnLoadDemoEmpty">サンプルデータを追加</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ========================================================================
+       Modal: Complete Sale (売却確定モーダル)
+       ======================================================================== -->
+  <div class="modal-backdrop" id="sellModal" role="dialog" aria-modal="true" aria-labelledby="sellModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="sellModalTitle">売却完了として記録</h3>
+        <button type="button" class="btn btn-icon btn-sm" data-close-modal="sellModal" aria-label="閉じる">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <form id="sellModalForm">
+        <div class="modal-body">
+          <input type="hidden" id="sellItemId" />
+          <p id="sellItemSummary" style="font-size:0.875rem;font-weight:700;margin-bottom:1rem;color:var(--primary);"></p>
+
+          <div class="form-group">
+            <label class="form-label" for="sellActualPrice">
+              <span>実際の売却単価 (1個あたり)</span>
+              <span class="parsed-hint" id="hintModalSell">0 Gems</span>
+            </label>
+            <input type="text" id="sellActualPrice" class="input-control" required placeholder="例: 46m" />
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="sellTaxRate">ブース手数料 (%)</label>
+            <input type="number" id="sellTaxRate" class="input-control" value="1" min="0" max="50" step="0.1" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="sellModal">キャンセル</button>
+          <button type="submit" class="btn btn-primary">利益を確定する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       Modal: Edit Item (編集モーダル)
+       ======================================================================== -->
+  <div class="modal-backdrop" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="editModalTitle">取引データの編集</h3>
+        <button type="button" class="btn btn-icon btn-sm" data-close-modal="editModal" aria-label="閉じる">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <form id="editModalForm">
+        <div class="modal-body">
+          <input type="hidden" id="editItemId" />
+          <div class="form-row">
+            <div>
+              <label class="form-label" for="editItemName">アイテム名</label>
+              <input type="text" id="editItemName" class="input-control" required />
+            </div>
+            <div>
+              <label class="form-label" for="editVariant">属性</label>
+              <select id="editVariant" class="input-control">
+                <option value="Normal">Normal</option>
+                <option value="Golden">Golden</option>
+                <option value="Rainbow">Rainbow</option>
+                <option value="Shiny">Shiny</option>
+                <option value="Shiny Golden">Shiny Golden</option>
+                <option value="Shiny Rainbow">Shiny Rainbow</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label class="form-label" for="editBuyPrice">仕入れ単価</label>
+              <input type="text" id="editBuyPrice" class="input-control" required />
+            </div>
+            <div>
+              <label class="form-label" for="editSellPrice">目標 / 確定売価単価</label>
+              <input type="text" id="editSellPrice" class="input-control" required />
+            </div>
+          </div>
+
+          <div class="form-row" style="margin-bottom:0;">
+            <div>
+              <label class="form-label" for="editQty">数量</label>
+              <input type="number" id="editQty" class="input-control" min="1" required />
+            </div>
+            <div>
+              <label class="form-label" for="editTax">手数料 (%)</label>
+              <input type="number" id="editTax" class="input-control" min="0" max="50" step="0.1" required />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="editModal">キャンセル</button>
+          <button type="submit" class="btn btn-primary">変更を保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       Modal: Confirm Action (確認ダイアログ - confirm()代替)
+       ======================================================================== -->
+  <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-dialog" style="max-width:380px;">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle">確認</h3>
+        <button type="button" class="btn btn-icon btn-sm" data-close-modal="confirmModal" aria-label="閉じる">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMessage" style="font-size:0.9rem;color:var(--text-secondary);"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="confirmModal">キャンセル</button>
+        <button type="button" class="btn btn-danger-soft" id="btnConfirmProceed">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- ========================================================================
+       Application Logic (Vanilla JS)
+       ======================================================================== -->
+  <script>
+    (function () {
+      "use strict";
+
+      /* ----------------------------------------------------------------------
+         Constants & Storage Keys
+         ---------------------------------------------------------------------- */
+      const STORAGE_KEY_LEDGER = "ps99_flip_ledger_v1";
+      const STORAGE_KEY_THEME = "ps99_flip_theme_v1";
+      const STORAGE_KEY_RAP_CACHE = "ps99_rap_cache_v1";
+      const BIG_GAMES_RAP_API = "https://biggamesapi.io/api/rap";
+
+      /* ----------------------------------------------------------------------
+         Application State
+         ---------------------------------------------------------------------- */
+      let ledgerItems = [];
+      let rapDatabase = [];
+      let currentFilter = "ALL";
+      let currentSearch = "";
+      let currentSort = "newest";
+      let pendingConfirmCallback = null;
+
+      /* ----------------------------------------------------------------------
+         PS99 Gem Number Parser & Formatter (k, m, b, t, q)
+         ---------------------------------------------------------------------- */
+      function parseGems(rawInput) {
+        if (typeof rawInput === "number") {
+          return Number.isFinite(rawInput) && rawInput >= 0 ? rawInput : 0;
+        }
+        if (!rawInput || typeof rawInput !== "string") return 0;
+
+        const cleaned = rawInput.trim().toLowerCase().replace(/,/g, "").replace(/\s+/g, "");
+        if (!cleaned) return 0;
+
+        const match = cleaned.match(/^([0-9]*\.?[0-9]+)([kmbtq]?)$/);
+        if (!match) {
+          const fallback = parseFloat(cleaned);
+          return Number.isFinite(fallback) && fallback >= 0 ? fallback : 0;
+        }
+
+        const base = parseFloat(match[1]);
+        const suffix = match[2];
+        if (!Number.isFinite(base)) return 0;
+
+        const multipliers = {
+          "": 1,
+          k: 1e3,
+          m: 1e6,
+          b: 1e9,
+          t: 1e12,
+          q: 1e15
+        };
+
+        return Math.round(base * (multipliers[suffix] || 1));
+      }
+
+      function formatGems(value, includePlus = false) {
+        if (!Number.isFinite(value) || value === 0) return "0";
+        const sign = value < 0 ? "-" : (includePlus && value > 0 ? "+" : "");
+        const abs = Math.abs(value);
+
+        const units = [
+          { threshold: 1e15, suffix: "Q" },
+          { threshold: 1e12, suffix: "T" },
+          { threshold: 1e9, suffix: "B" },
+          { threshold: 1e6, suffix: "M" },
+          { threshold: 1e3, suffix: "K" }
+        ];
+
+        for (const unit of units) {
+          if (abs >= unit.threshold) {
+            const scaled = abs / unit.threshold;
+            const formatted = scaled >= 100
+              ? scaled.toFixed(1).replace(/\.0$/, "")
+              : scaled.toFixed(2).replace(/\.?0+$/, "");
+            return `${sign}${formatted}${unit.suffix}`;
+          }
+        }
+
+        return `${sign}${Math.round(abs).toLocaleString("ja-JP")}`;
+      }
+
+      function formatExactGems(value) {
+        if (!Number.isFinite(value)) return "0";
+        return Math.round(value).toLocaleString("ja-JP");
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      /* ----------------------------------------------------------------------
+         Toast Notification
+         ---------------------------------------------------------------------- */
+      function showToast(message, type = "info") {
+        const container = document.getElementById("toastContainer");
+        const toast = document.createElement("div");
+        toast.className = `toast ${type}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = "0";
+          toast.style.transform = "translateY(8px)";
+          toast.style.transition = "all 0.2s ease";
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      /* ----------------------------------------------------------------------
+         Modal Helpers
+         ---------------------------------------------------------------------- */
+      function openModal(modalId) {
+        const el = document.getElementById(modalId);
+        if (el) el.classList.add("open");
+      }
+
+      function closeModal(modalId) {
+        const el = document.getElementById(modalId);
+        if (el) el.classList.remove("open");
+      }
+
+      function requestConfirm(title, message, onConfirm) {
+        document.getElementById("confirmModalTitle").textContent = title;
+        document.getElementById("confirmModalMessage").textContent = message;
+        pendingConfirmCallback = onConfirm;
+        openModal("confirmModal");
+      }
+
+      /* ----------------------------------------------------------------------
+         Theme Management (Light / Dark Mode)
+         ---------------------------------------------------------------------- */
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        const iconSun = document.getElementById("iconSun");
+        const iconMoon = document.getElementById("iconMoon");
+        if (theme === "dark") {
+          iconSun.style.display = "block";
+          iconMoon.style.display = "none";
+        } else {
+          iconSun.style.display = "none";
+          iconMoon.style.display = "block";
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY_THEME, theme);
+        } catch (e) {
+          // Ignore storage quota error
+        }
+      }
+
+      function initTheme() {
+        let saved = null;
+        try {
+          saved = localStorage.getItem(STORAGE_KEY_THEME);
+        } catch (e) {}
+
+        if (saved === "dark" || saved === "light") {
+          applyTheme(saved);
+        } else {
+          const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          applyTheme(prefersDark ? "dark" : "light");
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         Persistence (LocalStorage)
+         ---------------------------------------------------------------------- */
+      function saveLedger() {
+        try {
+          localStorage.setItem(STORAGE_KEY_LEDGER, JSON.stringify(ledgerItems));
+        } catch (e) {
+          showToast("ブラウザへの保存容量が上限に達しました", "danger");
+        }
+      }
+
+      function loadLedger() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_LEDGER);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              ledgerItems = parsed;
+            }
+          }
+        } catch (e) {
+          ledgerItems = [];
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         Profit Calculation Logic
+         ---------------------------------------------------------------------- */
+      function computeItemMetrics(item) {
+        const qty = Math.max(1, parseInt(item.qty, 10) || 1);
+        const buyUnit = parseGems(item.buyPrice);
+        const sellUnit = item.status === "sold" && item.actualSellPrice !== null
+          ? parseGems(item.actualSellPrice)
+          : parseGems(item.targetSellPrice);
+        const taxRate = Number.isFinite(parseFloat(item.taxRate)) ? parseFloat(item.taxRate) : 1;
+
+        const totalBuy = buyUnit * qty;
+        const grossSellTotal = sellUnit * qty;
+        const taxAmount = Math.round(grossSellTotal * (taxRate / 100));
+        const netSellTotal = grossSellTotal - taxAmount;
+        const netProfit = netSellTotal - totalBuy;
+        const unitProfit = netProfit / qty;
+        const roi = totalBuy > 0 ? (netProfit / totalBuy) * 100 : 0;
+
+        return {
+          qty,
+          buyUnit,
+          sellUnit,
+          taxRate,
+          totalBuy,
+          grossSellTotal,
+          taxAmount,
+          netSellTotal,
+          netProfit,
+          unitProfit,
+          roi
+        };
+      }
+
+      /* ----------------------------------------------------------------------
+         Live Calculator UI Updates
+         ---------------------------------------------------------------------- */
+      function updateCalculatorUI() {
+        const rap = parseGems(document.getElementById("calcRap").value);
+        const buy = parseGems(document.getElementById("calcBuyPrice").value);
+        const sell = parseGems(document.getElementById("calcSellPrice").value);
+        const qty = Math.max(1, parseInt(document.getElementById("calcQty").value, 10) || 1);
+        const tax = Math.max(0, parseFloat(document.getElementById("calcTax").value) || 0);
+        const targetRoi = Math.max(0, parseFloat(document.getElementById("calcTargetRoi").value) || 0);
+
+        document.getElementById("hintRap").textContent = `${formatExactGems(rap)} Gems`;
+        document.getElementById("hintBuy").textContent = formatGems(buy);
+        document.getElementById("hintSell").textContent = formatGems(sell);
+
+        // Max Buy Price Guide based on RAP (or Sell price if RAP is empty)
+        const referenceBase = rap > 0 ? rap : sell;
+        const guideText = document.getElementById("maxBuyGuideText");
+        const applyBtn = document.getElementById("btnApplyMaxBuy");
+
+        if (referenceBase > 0) {
+          const netAfterTax = referenceBase * (1 - tax / 100);
+          const maxBuy = Math.floor(netAfterTax / (1 + targetRoi / 100));
+          guideText.textContent = `${formatGems(maxBuy)} 以下 (${formatExactGems(maxBuy)})`;
+          applyBtn.style.display = "inline-block";
+          applyBtn.dataset.value = String(maxBuy);
+        } else {
+          guideText.textContent = "RAPまたは売価を入力すると算出";
+          applyBtn.style.display = "none";
+        }
+
+        // Profit Calculations
+        const totalBuy = buy * qty;
+        const grossSell = sell * qty;
+        const taxAmount = Math.round(grossSell * (tax / 100));
+        const netSell = grossSell - taxAmount;
+        const netProfit = netSell - totalBuy;
+        const unitProfit = netProfit / qty;
+        const roi = totalBuy > 0 ? (netProfit / totalBuy) * 100 : 0;
+
+        const profitEl = document.getElementById("calcNetProfit");
+        profitEl.textContent = formatGems(netProfit, true);
+        profitEl.className = "calc-main-value" + (netProfit > 0 ? " positive" : netProfit < 0 ? " negative" : "");
+
+        document.getElementById("calcTaxDeductionText").textContent =
+          `手数料(${tax}%): -${formatGems(taxAmount)} Gems`;
+
+        const roiEl = document.getElementById("calcRoi");
+        roiEl.textContent = `${roi >= 0 ? "+" : ""}${roi.toFixed(1)}%`;
+        roiEl.style.color = roi > 0 ? "var(--success)" : roi < 0 ? "var(--danger)" : "inherit";
+
+        document.getElementById("calcUnitProfit").textContent = formatGems(unitProfit, true);
+
+        const rapDiffEl = document.getElementById("calcRapDiff");
+        if (rap > 0 && buy > 0) {
+          const diffPct = ((buy - rap) / rap) * 100;
+          rapDiffEl.textContent = `${diffPct > 0 ? "+" : ""}${diffPct.toFixed(1)}%`;
+          rapDiffEl.style.color = diffPct < 0 ? "var(--success)" : diffPct > 0 ? "var(--danger)" : "inherit";
+        } else {
+          rapDiffEl.textContent = "-";
+          rapDiffEl.style.color = "inherit";
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         Big Games Official RAP API Integration
+         ---------------------------------------------------------------------- */
+      function decodeVariant(configData) {
+        if (!configData) return "Normal";
+        const isShiny = Boolean(configData.sh);
+        const pt = configData.pt;
+        let base = "Normal";
+        if (pt === 1) base = "Golden";
+        else if (pt === 2) base = "Rainbow";
+
+        if (isShiny && base === "Normal") return "Shiny";
+        if (isShiny) return `Shiny ${base}`;
+        return base;
+      }
+
+      async function fetchOfficialRapData(forceRefresh = false) {
+        const statusEl = document.getElementById("rapStatusText");
+        const syncIcon = document.getElementById("rapSyncIcon");
+        const btnFetch = document.getElementById("btnFetchRap");
+
+        if (!forceRefresh && rapDatabase.length > 0) {
+          renderRapList();
+          return;
+        }
+
+        // Check local cache first if not forced
+        if (!forceRefresh) {
+          try {
+            const cachedRaw = localStorage.getItem(STORAGE_KEY_RAP_CACHE);
+            if (cachedRaw) {
+              const cached = JSON.parse(cachedRaw);
+              if (cached && Array.isArray(cached.items) && cached.items.length > 0) {
+                rapDatabase = cached.items;
+                statusEl.textContent = `キャッシュ読込済 (${rapDatabase.length.toLocaleString()}件)`;
+                renderRapList();
+                return;
+              }
+            }
+          } catch (e) {}
+        }
+
+        btnFetch.disabled = true;
+        syncIcon.classList.add("spin");
+        statusEl.textContent = "Big Games APIから取得中...";
+
+        try {
+          const response = await fetch(BIG_GAMES_RAP_API);
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const json = await response.json();
+          if (!json || !Array.isArray(json.data)) {
+            throw new Error("Invalid API response");
+          }
+
+          rapDatabase = json.data
+            .filter((entry) => entry && entry.configData && entry.configData.id && typeof entry.value === "number")
+            .map((entry) => ({
+              name: String(entry.configData.id),
+              category: String(entry.category || "Misc"),
+              variant: decodeVariant(entry.configData),
+              value: entry.value
+            }))
+            .sort((a, b) => b.value - a.value);
+
+          try {
+            localStorage.setItem(
+              STORAGE_KEY_RAP_CACHE,
+              JSON.stringify({ timestamp: Date.now(), items: rapDatabase })
+            );
+          } catch (storageErr) {
+            // If RAP JSON exceeds 5MB LocalStorage limit, keep in memory gracefully
+          }
+
+          statusEl.textContent = `取得完了: ${rapDatabase.length.toLocaleString()}件`;
+          showToast("最新の公式RAP相場を取得しました", "success");
+          renderRapList();
+        } catch (err) {
+          statusEl.textContent = "取得失敗（手動入力はそのまま利用可能です）";
+          showToast("APIからの取得に失敗しました。ネットワーク環境をご確認ください。", "danger");
+        } finally {
+          btnFetch.disabled = false;
+          syncIcon.classList.remove("spin");
+        }
+      }
+
+      function renderRapList() {
+        const container = document.getElementById("rapResultList");
+        if (rapDatabase.length === 0) return;
+
+        const keyword = document.getElementById("rapSearchInput").value.trim().toLowerCase();
+        const category = document.getElementById("rapCategoryFilter").value;
+        const variant = document.getElementById("rapVariantFilter").value;
+
+        const filtered = [];
+        for (let i = 0; i < rapDatabase.length; i++) {
+          const item = rapDatabase[i];
+          if (category !== "ALL" && item.category !== category) continue;
+          if (variant !== "ALL") {
+            if (variant === "Shiny") {
+              if (!item.variant.includes("Shiny")) continue;
+            } else if (item.variant !== variant) {
+              continue;
+            }
+          }
+          if (keyword && !item.name.toLowerCase().includes(keyword)) continue;
+
+          filtered.push(item);
+          if (filtered.length >= 60) break; // Limit DOM nodes for instant responsiveness
+        }
+
+        if (filtered.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state" style="padding:2rem 1rem;">
+              <p>条件に一致するアイテムが見つかりませんでした。</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = filtered
+          .map(
+            (item, idx) => `
+            <button type="button" class="rap-item" data-rap-idx="${idx}">
+              <div class="rap-item-info">
+                <div class="rap-item-name">${escapeHtml(item.name)}</div>
+                <div class="rap-item-tags">
+                  <span class="badge">${escapeHtml(item.category)}</span>
+                  <span class="badge" data-variant="${escapeHtml(item.variant)}">
+                    <span class="badge-dot"></span>${escapeHtml(item.variant)}
+                  </span>
+                </div>
+              </div>
+              <div class="rap-item-price">
+                <div class="rap-price-short">${formatGems(item.value)}</div>
+                <div class="rap-price-exact">${formatExactGems(item.value)}</div>
+              </div>
+            </button>
+          `
+          )
+          .join("");
+
+        // Attach click handlers to populate calculator
+        const buttons = container.querySelectorAll(".rap-item");
+        buttons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = parseInt(btn.dataset.rapIdx, 10);
+            const selected = filtered[idx];
+            if (!selected) return;
+
+            document.getElementById("calcItemName").value = selected.name;
+            document.getElementById("calcVariant").value = selected.variant;
+            document.getElementById("calcRap").value = formatGems(selected.value);
+            document.getElementById("calcSellPrice").value = formatGems(selected.value);
+
+            // Switch to calculator tab
+            switchTab("calculator");
+            updateCalculatorUI();
+            showToast(`「${selected.name}」のRAPを計算機にセットしました`, "success");
+          });
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         KPI & Ledger Rendering
+         ---------------------------------------------------------------------- */
+      function renderDashboard() {
+        let totalCompletedProfit = 0;
+        let holdingCost = 0;
+        let holdingCount = 0;
+        let expectedHoldingProfit = 0;
+        let completedCount = 0;
+        let roiSum = 0;
+
+        for (const item of ledgerItems) {
+          const m = computeItemMetrics(item);
+          if (item.status === "sold") {
+            totalCompletedProfit += m.netProfit;
+            completedCount += 1;
+            roiSum += m.roi;
+          } else {
+            holdingCost += m.totalBuy;
+            holdingCount += 1;
+            expectedHoldingProfit += m.netProfit;
+          }
+        }
+
+        const avgRoi = completedCount > 0 ? roiSum / completedCount : 0;
+
+        const profitEl = document.getElementById("kpiTotalProfit");
+        profitEl.textContent = formatGems(totalCompletedProfit, true);
+        profitEl.className = "kpi-value" + (totalCompletedProfit > 0 ? " positive" : totalCompletedProfit < 0 ? " negative" : "");
+        document.getElementById("kpiTotalProfitSub").textContent =
+          `${formatExactGems(totalCompletedProfit)} Gems`;
+
+        document.getElementById("kpiHoldingCost").textContent = formatGems(holdingCost);
+        document.getElementById("kpiHoldingCount").textContent = `保有中: ${holdingCount}件`;
+
+        const expEl = document.getElementById("kpiExpectedProfit");
+        expEl.textContent = formatGems(expectedHoldingProfit, true);
+        expEl.className = "kpi-value" + (expectedHoldingProfit > 0 ? " positive" : expectedHoldingProfit < 0 ? " negative" : "");
+
+        document.getElementById("kpiAvgRoi").textContent = `${avgRoi >= 0 ? "+" : ""}${avgRoi.toFixed(1)}%`;
+        document.getElementById("kpiCompletedCount").textContent = `売却完了: ${completedCount}件`;
+      }
+
+      function getFilteredSortedLedger() {
+        const kw = currentSearch.trim().toLowerCase();
+
+        const filtered = ledgerItems.filter((item) => {
+          if (currentFilter !== "ALL" && item.status !== currentFilter) return false;
+          if (kw) {
+            const hay = `${item.name} ${item.variant}`.toLowerCase();
+            if (!hay.includes(kw)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          const ma = computeItemMetrics(a);
+          const mb = computeItemMetrics(b);
+          if (currentSort === "profitDesc") return mb.netProfit - ma.netProfit;
+          if (currentSort === "roiDesc") return mb.roi - ma.roi;
+          if (currentSort === "buyDesc") return mb.totalBuy - ma.totalBuy;
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        });
+
+        return filtered;
+      }
+
+      function renderLedger() {
+        renderDashboard();
+
+        const items = getFilteredSortedLedger();
+        const tbody = document.getElementById("ledgerTableBody");
+        const mobileList = document.getElementById("ledgerMobileList");
+        const tableWrap = document.getElementById("ledgerTableWrap");
+        const emptyState = document.getElementById("ledgerEmptyState");
+
+        if (items.length === 0) {
+          tbody.innerHTML = "";
+          mobileList.innerHTML = "";
+          tableWrap.style.display = "none";
+          mobileList.style.display = "none";
+          emptyState.style.display = "block";
+          return;
+        }
+
+        emptyState.style.display = "none";
+        tableWrap.style.display = "";
+        mobileList.style.display = "";
+
+        // Desktop Rows
+        tbody.innerHTML = items
+          .map((item) => {
+            const m = computeItemMetrics(item);
+            const profitClass = m.netProfit > 0 ? "positive" : m.netProfit < 0 ? "negative" : "";
+            const statusHtml = item.status === "sold"
+              ? `<span class="status-pill sold">売却済</span>`
+              : `<span class="status-pill holding">在庫中</span>`;
+
+            const sellActionBtn = item.status === "holding"
+              ? `<button type="button" class="btn btn-success-soft btn-sm" data-action="sell" data-id="${item.id}" title="売却完了にする">売却</button>`
+              : "";
+
+            return `
+              <tr>
+                <td>
+                  <div class="item-cell-title">${escapeHtml(item.name)}</div>
+                  <div class="item-cell-meta">
+                    <span class="badge" data-variant="${escapeHtml(item.variant)}">
+                      <span class="badge-dot"></span>${escapeHtml(item.variant)}
+                    </span>
+                    <span>数量: ${m.qty}</span>
+                  </div>
+                </td>
+                <td>${statusHtml}</td>
+                <td class="num-cell">
+                  <strong>${formatGems(m.totalBuy)}</strong>
+                  <span class="num-sub">単価 ${formatGems(m.buyUnit)}</span>
+                </td>
+                <td class="num-cell">
+                  <strong>${formatGems(m.grossSellTotal)}</strong>
+                  <span class="num-sub">単価 ${formatGems(m.sellUnit)}</span>
+                </td>
+                <td class="num-cell">
+                  <span class="profit-text ${profitClass}">${formatGems(m.netProfit, true)}</span>
+                  <span class="num-sub">ROI ${m.roi >= 0 ? "+" : ""}${m.roi.toFixed(1)}%</span>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    ${sellActionBtn}
+                    <button type="button" class="btn btn-secondary btn-sm btn-icon" data-action="edit" data-id="${item.id}" title="編集" aria-label="編集">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                      </svg>
+                    </button>
+                    <button type="button" class="btn btn-danger-soft btn-sm btn-icon" data-action="delete" data-id="${item.id}" title="削除" aria-label="削除">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+
+        // Mobile Cards
+        mobileList.innerHTML = items
+          .map((item) => {
+            const m = computeItemMetrics(item);
+            const profitClass = m.netProfit > 0 ? "positive" : m.netProfit < 0 ? "negative" : "";
+            const statusHtml = item.status === "sold"
+              ? `<span class="status-pill sold">売却済</span>`
+              : `<span class="status-pill holding">在庫中</span>`;
+
+            const sellActionBtn = item.status === "holding"
+              ? `<button type="button" class="btn btn-success-soft btn-sm" data-action="sell" data-id="${item.id}">売却確定</button>`
+              : "";
+
+            return `
+              <div class="mobile-ledger-card">
+                <div class="mobile-card-top">
+                  <div>
+                    <div class="item-cell-title">${escapeHtml(item.name)}</div>
+                    <div class="item-cell-meta">
+                      <span class="badge" data-variant="${escapeHtml(item.variant)}">
+                        <span class="badge-dot"></span>${escapeHtml(item.variant)}
+                      </span>
+                      <span>数量: ${m.qty}</span>
+                    </div>
+                  </div>
+                  ${statusHtml}
+                </div>
+                <div class="mobile-card-grid">
+                  <div>
+                    <div class="mobile-stat-label">仕入れ総額</div>
+                    <div class="mobile-stat-val">${formatGems(m.totalBuy)}</div>
+                  </div>
+                  <div>
+                    <div class="mobile-stat-label">${item.status === "sold" ? "確定売価" : "目標売価"}</div>
+                    <div class="mobile-stat-val">${formatGems(m.grossSellTotal)}</div>
+                  </div>
+                  <div>
+                    <div class="mobile-stat-label">純利益 (手数料控除後)</div>
+                    <div class="mobile-stat-val profit-text ${profitClass}">${formatGems(m.netProfit, true)}</div>
+                  </div>
+                  <div>
+                    <div class="mobile-stat-label">利益率 (ROI)</div>
+                    <div class="mobile-stat-val">${m.roi >= 0 ? "+" : ""}${m.roi.toFixed(1)}%</div>
+                  </div>
+                </div>
+                <div class="mobile-card-footer">
+                  <div style="display:flex;gap:0.4rem;">
+                    ${sellActionBtn}
+                  </div>
+                  <div style="display:flex;gap:0.4rem;">
+                    <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${item.id}">編集</button>
+                    <button type="button" class="btn btn-danger-soft btn-sm" data-action="delete" data-id="${item.id}">削除</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      /* ----------------------------------------------------------------------
+         Ledger Actions (Add, Sell, Edit, Delete, Sample Data)
+         ---------------------------------------------------------------------- */
+      function addItemToLedger(e) {
+        e.preventDefault();
+        const nameInput = document.getElementById("calcItemName");
+        const name = nameInput.value.trim() || "名称未設定アイテム";
+        const variant = document.getElementById("calcVariant").value;
+        const rap = parseGems(document.getElementById("calcRap").value);
+        const buyPrice = parseGems(document.getElementById("calcBuyPrice").value);
+        const sellPrice = parseGems(document.getElementById("calcSellPrice").value);
+        const qty = Math.max(1, parseInt(document.getElementById("calcQty").value, 10) || 1);
+        const taxRate = Math.max(0, parseFloat(document.getElementById("calcTax").value) || 0);
+
+        if (buyPrice <= 0) {
+          showToast("仕入れ単価を入力してください", "danger");
+          document.getElementById("calcBuyPrice").focus();
+          return;
+        }
+
+        const newItem = {
+          id: "flip_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+          name,
+          variant,
+          qty,
+          buyPrice,
+          rap,
+          targetSellPrice: sellPrice > 0 ? sellPrice : buyPrice,
+          actualSellPrice: null,
+          taxRate,
+          status: "holding",
+          createdAt: new Date().toISOString(),
+          soldAt: null
+        };
+
+        ledgerItems.unshift(newItem);
+        saveLedger();
+        renderLedger();
+        showToast(`「${name}」を在庫台帳に追加しました`, "success");
+      }
+
+      function openSellModal(itemId) {
+        const item = ledgerItems.find((x) => x.id === itemId);
+        if (!item) return;
+
+        document.getElementById("sellItemId").value = item.id;
+        document.getElementById("sellItemSummary").textContent =
+          `${item.name} (${item.variant}) × ${item.qty}個 — 仕入れ単価: ${formatGems(item.buyPrice)}`;
+        document.getElementById("sellActualPrice").value = formatGems(item.targetSellPrice);
+        document.getElementById("sellTaxRate").value = item.taxRate;
+        document.getElementById("hintModalSell").textContent = `${formatExactGems(item.targetSellPrice)} Gems`;
+
+        openModal("sellModal");
+      }
+
+      function handleSellSubmit(e) {
+        e.preventDefault();
+        const id = document.getElementById("sellItemId").value;
+        const actualPrice = parseGems(document.getElementById("sellActualPrice").value);
+        const taxRate = Math.max(0, parseFloat(document.getElementById("sellTaxRate").value) || 0);
+
+        if (actualPrice <= 0) {
+          showToast("売却単価を正しく入力してください", "danger");
+          return;
+        }
+
+        const item = ledgerItems.find((x) => x.id === id);
+        if (!item) return;
+
+        item.actualSellPrice = actualPrice;
+        item.taxRate = taxRate;
+        item.status = "sold";
+        item.soldAt = new Date().toISOString();
+
+        saveLedger();
+        renderLedger();
+        closeModal("sellModal");
+        showToast(`「${item.name}」の売却利益を確定しました`, "success");
+      }
+
+      function openEditModal(itemId) {
+        const item = ledgerItems.find((x) => x.id === itemId);
+        if (!item) return;
+
+        document.getElementById("editItemId").value = item.id;
+        document.getElementById("editItemName").value = item.name;
+        document.getElementById("editVariant").value = item.variant;
+        document.getElementById("editBuyPrice").value = formatGems(item.buyPrice);
+        const currentSell = item.status === "sold" && item.actualSellPrice !== null
+          ? item.actualSellPrice
+          : item.targetSellPrice;
+        document.getElementById("editSellPrice").value = formatGems(currentSell);
+        document.getElementById("editQty").value = item.qty;
+        document.getElementById("editTax").value = item.taxRate;
+
+        openModal("editModal");
+      }
+
+      function handleEditSubmit(e) {
+        e.preventDefault();
+        const id = document.getElementById("editItemId").value;
+        const item = ledgerItems.find((x) => x.id === id);
+        if (!item) return;
+
+        const name = document.getElementById("editItemName").value.trim() || item.name;
+        const variant = document.getElementById("editVariant").value;
+        const buyPrice = parseGems(document.getElementById("editBuyPrice").value);
+        const sellPrice = parseGems(document.getElementById("editSellPrice").value);
+        const qty = Math.max(1, parseInt(document.getElementById("editQty").value, 10) || 1);
+        const taxRate = Math.max(0, parseFloat(document.getElementById("editTax").value) || 0);
+
+        if (buyPrice <= 0 || sellPrice <= 0) {
+          showToast("価格には0より大きい値を入力してください", "danger");
+          return;
+        }
+
+        item.name = name;
+        item.variant = variant;
+        item.buyPrice = buyPrice;
+        item.qty = qty;
+        item.taxRate = taxRate;
+        if (item.status === "sold") {
+          item.actualSellPrice = sellPrice;
+        } else {
+          item.targetSellPrice = sellPrice;
+        }
+
+        saveLedger();
+        renderLedger();
+        closeModal("editModal");
+        showToast("取引データを更新しました", "success");
+      }
+
+      function deleteLedgerItem(itemId) {
+        const item = ledgerItems.find((x) => x.id === itemId);
+        if (!item) return;
+
+        requestConfirm(
+          "取引データの削除",
+          `「${item.name}」を台帳から削除しますか？この操作は取り消せません。`,
+          () => {
+            ledgerItems = ledgerItems.filter((x) => x.id !== itemId);
+            saveLedger();
+            renderLedger();
+            showToast("取引データを削除しました");
+          }
+        );
+      }
+
+      function loadSampleData() {
+        const now = Date.now();
+        const samples = [
+          {
+            id: "sample_1_" + now,
+            name: "Huge Happy Rock",
+            variant: "Normal",
+            qty: 2,
+            buyPrice: 36500000,
+            rap: 42000000,
+            targetSellPrice: 42500000,
+            actualSellPrice: 42500000,
+            taxRate: 1,
+            status: "sold",
+            createdAt: new Date(now - 86400000 * 2).toISOString(),
+            soldAt: new Date(now - 86400000).toISOString()
+          },
+          {
+            id: "sample_2_" + now,
+            name: "Super Magnet",
+            variant: "Normal",
+            qty: 1,
+            buyPrice: 920000000,
+            rap: 1050000000,
+            targetSellPrice: 1040000000,
+            actualSellPrice: null,
+            taxRate: 1,
+            status: "holding",
+            createdAt: new Date(now - 3600000 * 5).toISOString(),
+            soldAt: null
+          },
+          {
+            id: "sample_3_" + now,
+            name: "Huge Hell Rock",
+            variant: "Golden",
+            qty: 1,
+            buyPrice: 54000000,
+            rap: 63000000,
+            targetSellPrice: 63500000,
+            actualSellPrice: null,
+            taxRate: 1,
+            status: "holding",
+            createdAt: new Date(now - 3600000 * 2).toISOString(),
+            soldAt: null
+          }
+        ];
+
+        ledgerItems = [...samples, ...ledgerItems];
+        saveLedger();
+        renderLedger();
+        showToast("サンプル取引データを追加しました", "success");
+      }
+
+      /* ----------------------------------------------------------------------
+         Backup Export / Import (JSON)
+         ---------------------------------------------------------------------- */
+      function exportBackupJson() {
+        const payload = {
+          app: "PS99 Flip Desk",
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          items: ledgerItems
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const dateStr = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `ps99-flip-backup-${dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("バックアップファイルを出力しました", "success");
+      }
+
+      function importBackupJson(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const data = JSON.parse(event.target.result);
+            const items = Array.isArray(data) ? data : data.items;
+            if (!Array.isArray(items)) {
+              throw new Error("Invalid format");
+            }
+            ledgerItems = items;
+            saveLedger();
+            renderLedger();
+            showToast(`${items.length}件の取引データを復元しました`, "success");
+          } catch (err) {
+            showToast("JSONファイルの形式が正しくありません", "danger");
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      /* ----------------------------------------------------------------------
+         Tab Switcher
+         ---------------------------------------------------------------------- */
+      function switchTab(tabName) {
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          const isTarget = btn.dataset.tab === tabName;
+          btn.classList.toggle("active", isTarget);
+          btn.setAttribute("aria-selected", String(isTarget));
+        });
+
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+          panel.classList.toggle("active", panel.id === `panel-${tabName}`);
+        });
+
+        if (tabName === "rap" && rapDatabase.length === 0) {
+          // Try loading from cache if available
+          try {
+            const cachedRaw = localStorage.getItem(STORAGE_KEY_RAP_CACHE);
+            if (cachedRaw) {
+              const cached = JSON.parse(cachedRaw);
+              if (cached && Array.isArray(cached.items) && cached.items.length > 0) {
+                rapDatabase = cached.items;
+                document.getElementById("rapStatusText").textContent =
+                  `キャッシュ読込済 (${rapDatabase.length.toLocaleString()}件)`;
+                renderRapList();
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         Event Bindings & Initialization
+         ---------------------------------------------------------------------- */
+      function bindEvents() {
+        // Theme toggle
+        document.getElementById("btnThemeToggle").addEventListener("click", () => {
+          const current = document.documentElement.getAttribute("data-theme");
+          applyTheme(current === "dark" ? "light" : "dark");
+        });
+
+        // Tabs
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+        });
+
+        // Calculator live inputs
+        ["calcRap", "calcBuyPrice", "calcSellPrice", "calcQty", "calcTax", "calcTargetRoi"].forEach((id) => {
+          document.getElementById(id).addEventListener("input", updateCalculatorUI);
+        });
+
+        // Quick unit suffix chips
+        document.querySelectorAll(".unit-chip").forEach((chip) => {
+          chip.addEventListener("click", () => {
+            const input = document.getElementById(chip.dataset.target);
+            const cleaned = input.value.replace(/[kmbtq]/gi, "").trim();
+            if (cleaned) {
+              input.value = cleaned + chip.dataset.suffix;
+              updateCalculatorUI();
+            }
+            input.focus();
+          });
+        });
+
+        // Apply Max Buy Price button
+        document.getElementById("btnApplyMaxBuy").addEventListener("click", (e) => {
+          const val = parseInt(e.currentTarget.dataset.value, 10);
+          if (val > 0) {
+            document.getElementById("calcBuyPrice").value = formatGems(val);
+            updateCalculatorUI();
+            showToast("推奨仕入れ上限を仕入れ単価に反映しました");
+          }
+        });
+
+        // Reset Calculator
+        document.getElementById("btnResetCalc").addEventListener("click", () => {
+          document.getElementById("calcForm").reset();
+          document.getElementById("calcQty").value = 1;
+          document.getElementById("calcTax").value = 1;
+          document.getElementById("calcTargetRoi").value = 15;
+          updateCalculatorUI();
+        });
+
+        // Add to Ledger Form
+        document.getElementById("calcForm").addEventListener("submit", addItemToLedger);
+
+        // RAP Lookup controls
+        document.getElementById("btnFetchRap").addEventListener("click", () => fetchOfficialRapData(true));
+        document.getElementById("btnFetchRapEmpty").addEventListener("click", () => fetchOfficialRapData(true));
+        document.getElementById("rapSearchInput").addEventListener("input", renderRapList);
+        document.getElementById("rapCategoryFilter").addEventListener("change", renderRapList);
+        document.getElementById("rapVariantFilter").addEventListener("change", renderRapList);
+
+        // Ledger filter pills
+        document.querySelectorAll(".filter-pill").forEach((pill) => {
+          pill.addEventListener("click", () => {
+            document.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("active"));
+            pill.classList.add("active");
+            currentFilter = pill.dataset.filter;
+            renderLedger();
+          });
+        });
+
+        // Ledger search & sort
+        document.getElementById("ledgerSearchInput").addEventListener("input", (e) => {
+          currentSearch = e.target.value;
+          renderLedger();
+        });
+
+        document.getElementById("ledgerSortSelect").addEventListener("change", (e) => {
+          currentSort = e.target.value;
+          renderLedger();
+        });
+
+        // Delegated Row / Card actions in Ledger
+        const handleLedgerActionClick = (e) => {
+          const btn = e.target.closest("[data-action]");
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const id = btn.dataset.id;
+
+          if (action === "sell") openSellModal(id);
+          else if (action === "edit") openEditModal(id);
+          else if (action === "delete") deleteLedgerItem(id);
+        };
+
+        document.getElementById("ledgerTableBody").addEventListener("click", handleLedgerActionClick);
+        document.getElementById("ledgerMobileList").addEventListener("click", handleLedgerActionClick);
+
+        // Sample & Clear All
+        document.getElementById("btnLoadDemo").addEventListener("click", loadSampleData);
+        document.getElementById("btnLoadDemoEmpty").addEventListener("click", loadSampleData);
+        document.getElementById("btnClearAll").addEventListener("click", () => {
+          if (ledgerItems.length === 0) {
+            showToast("消去するデータがありません");
+            return;
+          }
+          requestConfirm(
+            "すべての取引データを消去",
+            "台帳に記録されているすべての在庫・売却履歴を消去しますか？",
+            () => {
+              ledgerItems = [];
+              saveLedger();
+              renderLedger();
+              showToast("すべての取引データを消去しました");
+            }
+          );
+        });
+
+        // Sell Modal
+        document.getElementById("sellActualPrice").addEventListener("input", (e) => {
+          const val = parseGems(e.target.value);
+          document.getElementById("hintModalSell").textContent = `${formatExactGems(val)} Gems`;
+        });
+        document.getElementById("sellModalForm").addEventListener("submit", handleSellSubmit);
+
+        // Edit Modal
+        document.getElementById("editModalForm").addEventListener("submit", handleEditSubmit);
+
+        // Confirm Modal
+        document.getElementById("btnConfirmProceed").addEventListener("click", () => {
+          closeModal("confirmModal");
+          if (typeof pendingConfirmCallback === "function") {
+            pendingConfirmCallback();
+            pendingConfirmCallback = null;
+          }
+        });
+
+        // Close Modal triggers
+        document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+          btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+        });
+
+        document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+          backdrop.addEventListener("click", (e) => {
+            if (e.target === backdrop) closeModal(backdrop.id);
+          });
+        });
+
+        // JSON Backup Export / Import
+        document.getElementById("btnExportJson").addEventListener("click", exportBackupJson);
+        const fileInput = document.getElementById("fileImportInput");
+        document.getElementById("btnImportJson").addEventListener("click", () => fileInput.click());
+        fileInput.addEventListener("change", (e) => {
+          if (e.target.files && e.target.files[0]) {
+            importBackupJson(e.target.files[0]);
+            e.target.value = "";
+          }
+        });
+      }
+
+      // Initialize App
+      initTheme();
+      loadLedger();
+      bindEvents();
+      updateCalculatorUI();
+      renderLedger();
+    })();
+  </script>
+</body>
+</html>
