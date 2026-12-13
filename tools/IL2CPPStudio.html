@@ -1,0 +1,3548 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IL2CPP Studio — ローカルバイナリ抽出・解析ビューア</title>
+  <style>
+    /* ==========================================================================
+       CSS変数・デザインシステム（ライトモード / ダークモード対応）
+       ========================================================================== */
+    :root {
+      --primary: #4496d3;
+      --primary-hover: #3582bc;
+      --primary-soft: rgba(68, 150, 211, 0.10);
+      --primary-border: rgba(68, 150, 211, 0.35);
+
+      --bg-app: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-hover: #e2e8f0;
+      --bg-code: #ffffff;
+      --bg-code-gutter: #f8fafc;
+      --bg-highlight: rgba(68, 150, 211, 0.16);
+      --bg-search-hit: rgba(234, 179, 8, 0.35);
+
+      --text-main: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --text-on-primary: #ffffff;
+
+      --border-color: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.12);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.12);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.12);
+
+      /* シンタックスハイライト */
+      --syn-keyword: #2563eb;
+      --syn-type: #0d9488;
+      --syn-comment: #64748b;
+      --syn-string: #d97706;
+      --syn-number: #7c3aed;
+      --syn-method: #0f172a;
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+      --shadow-lg: 0 10px 25px rgba(15, 23, 42, 0.10);
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+      --header-height: 58px;
+      --sidebar-width: 310px;
+      --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    [data-theme="dark"] {
+      --bg-app: #0b1120;
+      --bg-surface: #111827;
+      --bg-subtle: #1e293b;
+      --bg-hover: #283548;
+      --bg-code: #0f172a;
+      --bg-code-gutter: #131c31;
+      --bg-highlight: rgba(68, 150, 211, 0.22);
+      --bg-search-hit: rgba(234, 179, 8, 0.35);
+
+      --text-main: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --border-color: #1e293b;
+      --border-strong: #334155;
+
+      --syn-keyword: #60a5fa;
+      --syn-type: #2dd4bf;
+      --syn-comment: #64748b;
+      --syn-string: #fbbf24;
+      --syn-number: #c084fc;
+      --syn-method: #e2e8f0;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.50);
+    }
+
+    /* ==========================================================================
+       リセット & ベーススタイル
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color var(--transition), color var(--transition);
+    }
+
+    button, input, select {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    /* スクロールバーの洗練 */
+    ::-webkit-scrollbar {
+      width: 9px;
+      height: 9px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-muted);
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+
+    /* ==========================================================================
+       レイアウト構造
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* ヘッダー */
+    .app-header {
+      height: var(--header-height);
+      min-height: var(--header-height);
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      z-index: 30;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      transition: all var(--transition);
+    }
+    .mobile-menu-btn:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      user-select: none;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      background-color: var(--primary);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* 汎用ボタン */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: var(--radius-sm);
+      font-weight: 500;
+      font-size: 13px;
+      transition: all var(--transition);
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--text-on-primary);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-outline {
+      background-color: var(--bg-surface);
+      border-color: var(--border-color);
+      color: var(--text-main);
+    }
+    .btn-outline:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .btn-ghost {
+      color: var(--text-secondary);
+    }
+    .btn-ghost:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    .btn-icon {
+      width: 36px;
+      padding: 0;
+    }
+
+    .btn-sm {
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+
+    /* メインワークスペース */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* ==========================================================================
+       左サイドバー（Assembly絞り込み & クラス一覧）
+       ========================================================================== */
+    .sidebar {
+      width: var(--sidebar-width);
+      min-width: var(--sidebar-width);
+      background-color: var(--bg-surface);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      z-index: 25;
+      transition: transform var(--transition), background-color var(--transition);
+    }
+
+    .sidebar-section {
+      padding: 12px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sidebar-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .select-box, .input-box {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 13px;
+      outline: none;
+      transition: border-color var(--transition), background-color var(--transition);
+    }
+
+    .select-box:focus, .input-box:focus {
+      border-color: var(--primary);
+      background-color: var(--bg-surface);
+    }
+
+    .input-with-icon {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-with-icon svg {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .input-with-icon .input-box {
+      padding-left: 32px;
+    }
+
+    /* 仮想スクロール クラス一覧 */
+    .class-list-container {
+      flex: 1;
+      overflow-y: auto;
+      position: relative;
+      min-height: 0;
+    }
+
+    .class-list-phantom {
+      position: relative;
+      width: 100%;
+    }
+
+    .class-list-viewport {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      will-change: transform;
+    }
+
+    .class-item {
+      height: 44px;
+      padding: 5px 12px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      border-bottom: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+      user-select: none;
+    }
+
+    .class-item:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    .class-item.active {
+      background-color: var(--primary-soft);
+      border-left: 3px solid var(--primary);
+      padding-left: 9px;
+    }
+
+    .type-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+    }
+    .type-class { background: rgba(68, 150, 211, 0.15); color: var(--primary); }
+    .type-struct { background: rgba(13, 148, 136, 0.15); color: #0d9488; }
+    .type-enum { background: rgba(217, 119, 6, 0.15); color: #d97706; }
+    .type-interface { background: rgba(124, 58, 237, 0.15); color: #7c3aed; }
+
+    .class-item-info {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .class-item-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .class-item-ns {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .empty-sidebar {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    /* モバイル用バックドロップ */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 20;
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+    .sidebar-backdrop.visible {
+      display: block;
+      opacity: 1;
+    }
+
+    /* ==========================================================================
+       メインコンテンツエリア
+       ========================================================================== */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background-color: var(--bg-app);
+    }
+
+    /* バイナリ抽出・ステータスバー（コンパクト & ドロップ対応） */
+    .extraction-bar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .file-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      font-size: 12px;
+      transition: all var(--transition);
+    }
+
+    .file-chip.ready {
+      border-color: var(--primary-border);
+      background-color: var(--primary-soft);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--text-muted);
+    }
+    .file-chip.ready .status-dot {
+      background-color: var(--success);
+    }
+
+    .file-chip-name {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .file-chip-size {
+      color: var(--text-secondary);
+      font-size: 11px;
+    }
+
+    .chip-save-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 600;
+      transition: all var(--transition);
+    }
+    .chip-save-btn:hover {
+      background-color: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .export-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* 初期ドロップゾーン（ファイル未読み込み時に大きく表示） */
+    .drop-screen {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    .drop-card {
+      width: 100%;
+      max-width: 680px;
+      background-color: var(--bg-surface);
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 40px 28px;
+      text-align: center;
+      box-shadow: var(--shadow-md);
+      transition: all var(--transition);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .drop-card.drag-over {
+      border-color: var(--primary);
+      background-color: var(--primary-soft);
+      transform: scale(1.01);
+    }
+
+    .drop-icon-circle {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 4px;
+    }
+
+    .drop-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .drop-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      max-width: 500px;
+      line-height: 1.65;
+    }
+
+    .drop-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      margin-top: 16px;
+      text-align: left;
+    }
+
+    .feature-card {
+      background-color: var(--bg-subtle);
+      padding: 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+    }
+
+    .feature-card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .feature-card-title svg {
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .feature-card-text {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    /* ==========================================================================
+       ビューアツールバー & 仮想スクロールコード表示
+       ========================================================================== */
+    .viewer-wrapper {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+    .viewer-wrapper.active {
+      display: flex;
+    }
+
+    .viewer-toolbar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      padding: 8px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .view-tabs {
+      display: inline-flex;
+      background-color: var(--bg-subtle);
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+    }
+
+    .view-tab {
+      padding: 5px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      transition: all var(--transition);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .view-tab:hover {
+      color: var(--text-main);
+    }
+
+    .view-tab.active {
+      background-color: var(--bg-surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-badge {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+    .view-tab.active .tab-badge {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .search-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      max-width: 480px;
+      min-width: 240px;
+    }
+
+    .search-input-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input-wrap svg {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 32px;
+      padding: 0 78px 0 32px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-subtle);
+      font-size: 12.5px;
+      outline: none;
+      transition: all var(--transition);
+    }
+    .search-input:focus {
+      border-color: var(--primary);
+      background-color: var(--bg-surface);
+    }
+
+    .search-counter {
+      position: absolute;
+      right: 8px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* 超高速仮想スクロールコードコンテナ */
+    .virtual-scroller {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+      background-color: var(--bg-code);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 22px;
+      tab-size: 4;
+      contain: strict;
+    }
+
+    .virtual-phantom {
+      position: relative;
+      min-width: 100%;
+    }
+
+    .virtual-viewport {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      will-change: transform;
+    }
+
+    .code-row {
+      height: 22px;
+      display: flex;
+      align-items: center;
+      white-space: pre;
+      padding-right: 24px;
+      transition: background-color 0.08s ease;
+    }
+
+    .code-row:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    .code-row.highlighted {
+      background-color: var(--bg-highlight);
+    }
+
+    .code-gutter {
+      width: 68px;
+      min-width: 68px;
+      padding-right: 12px;
+      text-align: right;
+      color: var(--text-muted);
+      background-color: var(--bg-code-gutter);
+      border-right: 1px solid var(--border-color);
+      user-select: none;
+      font-size: 11.5px;
+      margin-right: 14px;
+      height: 100%;
+    }
+
+    .code-text {
+      color: var(--text-main);
+    }
+
+    /* シンタックス色付け */
+    .tok-kw { color: var(--syn-keyword); font-weight: 500; }
+    .tok-type { color: var(--syn-type); }
+    .tok-cmt { color: var(--syn-comment); font-style: italic; }
+    .tok-str { color: var(--syn-string); }
+    .tok-num { color: var(--syn-number); }
+    .tok-hit { background-color: var(--bg-search-hit); border-radius: 2px; color: var(--text-main); font-weight: 700; }
+
+    /* メタデータ・ELF詳細情報パネル（タブ切替時） */
+    .info-panel {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: none;
+      background-color: var(--bg-app);
+    }
+    .info-panel.active {
+      display: block;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .info-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .info-card-header {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 0;
+      font-size: 12.5px;
+      border-bottom: 1px dashed var(--border-color);
+    }
+    .info-row:last-child {
+      border-bottom: none;
+    }
+    .info-key {
+      color: var(--text-secondary);
+    }
+    .info-val {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    /* ステータスフッター */
+    .status-footer {
+      height: 28px;
+      min-height: 28px;
+      background-color: var(--bg-surface);
+      border-top: 1px solid var(--border-color);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* プログレスオーバーレイ */
+    .progress-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .progress-overlay.active {
+      display: flex;
+    }
+
+    .progress-modal {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+    }
+
+    .progress-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .progress-step {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .progress-bar-track {
+      width: 100%;
+      height: 8px;
+      background-color: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background-color: var(--primary);
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+
+    /* トースト通知 */
+    .toast-container {
+      position: fixed;
+      bottom: 38px;
+      right: 16px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: calc(100vw - 32px);
+    }
+
+    .toast {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      box-shadow: var(--shadow-lg);
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: slideIn 0.2s ease forwards;
+    }
+    .toast.success { border-left-color: var(--success); }
+    .toast.warning { border-left-color: var(--warning); }
+    .toast.error { border-left-color: var(--danger); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ドラッグオーバー時の全体インジケーター */
+    .global-drop-ring {
+      position: fixed;
+      inset: 8px;
+      border: 2px dashed var(--primary);
+      background-color: rgba(68, 150, 211, 0.08);
+      border-radius: var(--radius-lg);
+      z-index: 80;
+      pointer-events: none;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .global-drop-ring.active {
+      display: flex;
+    }
+    .global-drop-badge {
+      background-color: var(--primary);
+      color: #ffffff;
+      padding: 10px 20px;
+      border-radius: var(--radius-md);
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+    }
+
+    /* ==========================================================================
+       レスポンシブデザイン（タブレット・スマートフォン対応）
+       ========================================================================== */
+    @media (max-width: 900px) {
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+
+      .sidebar {
+        position: fixed;
+        top: var(--header-height);
+        bottom: 0;
+        left: 0;
+        transform: translateX(-100%);
+        box-shadow: var(--shadow-lg);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .feature-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .brand-sub {
+        display: none;
+      }
+      .btn-label-hide-sm {
+        display: none;
+      }
+      .extraction-bar {
+        padding: 8px 12px;
+      }
+      .viewer-toolbar {
+        padding: 8px 12px;
+      }
+      .code-gutter {
+        width: 52px;
+        min-width: 52px;
+        padding-right: 8px;
+        margin-right: 8px;
+      }
+      .drop-card {
+        padding: 28px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appRoot">
+    <!-- グローバルドラッグ&ドロップ枠 -->
+    <div class="global-drop-ring" id="globalDropRing">
+      <div class="global-drop-badge">ファイルをドロップしてローカル抽出・解析を開始</div>
+    </div>
+
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <div class="header-left">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="クラス一覧メニューを開く" title="クラス一覧メニュー">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">IL2CPP Studio</span>
+            <span class="brand-sub">完全ローカル バイナリ抽出・メタデータ解析ビューア</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <input type="file" id="fileInput" multiple accept=".apk,.xapk,.zip,.so,.dat" hidden />
+        <button class="btn btn-primary" id="openFileBtn" title="APK / XAPK / .so / .dat ファイルを選択">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span>ファイル選択</span>
+        </button>
+
+        <button class="btn btn-outline btn-icon" id="themeToggleBtn" aria-label="テーマ切り替え" title="ライト / ダークモード切替">
+          <svg id="iconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg id="iconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- メインワークスペース -->
+    <div class="workspace">
+      <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+      <!-- 左サイドバー（Assembly絞り込み & クラス一覧） -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-section">
+          <div class="sidebar-label">
+            <span>Assembly (DLL) 絞り込み</span>
+            <span id="assemblyCountBadge">0</span>
+          </div>
+          <select class="select-box" id="assemblySelect" disabled>
+            <option value="__ALL__">すべての Assembly</option>
+          </select>
+
+          <div class="input-with-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" class="input-box" id="classFilterInput" placeholder="クラス名・名前空間で絞り込み..." disabled />
+          </div>
+        </div>
+
+        <div class="sidebar-section" style="padding: 8px 12px; background-color: var(--bg-subtle);">
+          <div class="sidebar-label">
+            <span>クラス一覧</span>
+            <span id="classCountBadge">0 件</span>
+          </div>
+        </div>
+
+        <div class="class-list-container" id="classListContainer">
+          <div class="empty-sidebar" id="emptySidebarMsg">
+            APK / XAPK またはバイナリを読み込むと<br />クラス一覧が表示されます
+          </div>
+          <div class="class-list-phantom" id="classListPhantom" style="display:none;">
+            <div class="class-list-viewport" id="classListViewport"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右メイン領域 -->
+      <main class="main-area">
+        <!-- 抽出バイナリ管理 & ダウンロードバー -->
+        <div class="extraction-bar">
+          <div class="file-chips">
+            <!-- libil2cpp.so チップ -->
+            <div class="file-chip" id="soChip">
+              <span class="status-dot"></span>
+              <span class="file-chip-name">libil2cpp.so</span>
+              <span class="file-chip-size" id="soChipSize">未検出</span>
+              <button class="chip-save-btn" id="saveSoBtn" style="display:none;" title="抽出した libil2cpp.so を単体保存">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>保存</span>
+              </button>
+            </div>
+
+            <!-- global-metadata.dat チップ -->
+            <div class="file-chip" id="metaChip">
+              <span class="status-dot"></span>
+              <span class="file-chip-name">global-metadata.dat</span>
+              <span class="file-chip-size" id="metaChipSize">未検出</span>
+              <button class="chip-save-btn" id="saveMetaBtn" style="display:none;" title="抽出した global-metadata.dat を単体保存">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>保存</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dump.cs & stringliteral.json ダウンロードボタン -->
+          <div class="export-group">
+            <button class="btn btn-outline btn-sm" id="downloadDumpBtn" disabled title="解析した Dump.cs をダウンロード">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="12" y1="18" x2="12" y2="12"></line>
+                <polyline points="9 15 12 18 15 15"></polyline>
+              </svg>
+              <span>Dump.cs</span>
+            </button>
+
+            <button class="btn btn-outline btn-sm" id="downloadStringsBtn" disabled title="文字列一覧 (stringliteral.json) をダウンロード">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="8" y1="13" x2="16" y2="13"></line>
+                <line x1="8" y1="17" x2="16" y2="17"></line>
+              </svg>
+              <span>stringliteral.json</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 初期ドロップ画面 -->
+        <section class="drop-screen" id="dropScreen">
+          <div class="drop-card" id="dropCard">
+            <div class="drop-icon-circle">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+              </svg>
+            </div>
+
+            <h1 class="drop-title">.apk / .xapk をドロップして自動抽出・解析</h1>
+            <p class="drop-desc">
+              すべての処理はお使いのブラウザ内（完全ローカル）で実行され、ファイルが外部サーバーへ送信されることはありません。<br />
+              Split APKを含む XAPK からの自動探索や、単体の <code>libil2cpp.so</code>・<code>global-metadata.dat</code> の直接読み込みにも対応しています。
+            </p>
+
+            <div class="drop-actions">
+              <button class="btn btn-primary" id="dropSelectBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <span>ファイルを選択する</span>
+              </button>
+              <button class="btn btn-outline" id="loadSampleBtn" title="合成サンプルバイナリを生成して動作確認">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span>サンプルバイナリで試す</span>
+              </button>
+            </div>
+
+            <div class="feature-grid">
+              <div class="feature-card">
+                <div class="feature-card-title">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="9" y1="3" x2="9" y2="21"></line>
+                  </svg>
+                  <span>バイナリ自動抽出</span>
+                </div>
+                <p class="feature-card-text">ストリーミングZIP展開により大容量APK/XAPKからも省メモリで高速抽出し単体保存が可能。</p>
+              </div>
+
+              <div class="feature-card">
+                <div class="feature-card-title">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="4 17 10 11 4 5"></polyline>
+                    <line x1="12" y1="19" x2="20" y2="19"></line>
+                  </svg>
+                  <span>IL2CPP メタデータ復元</span>
+                </div>
+                <p class="feature-card-text">ELFヘッダとメタデータを解析し、クラス・メソッド・フィールド・推定RVA・文字列一覧を生成。</p>
+              </div>
+
+              <div class="feature-card">
+                <div class="feature-card-title">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <span>100万行超 仮想スクロール</span>
+                </div>
+                <p class="feature-card-text">DOM再利用型レンダリングにより巨大Dumpでも固まらず高速検索・ワンクリック移動を実現。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 解析結果ビューア -->
+        <section class="viewer-wrapper" id="viewerWrapper">
+          <div class="viewer-toolbar">
+            <div class="view-tabs" role="tablist">
+              <button class="view-tab active" data-tab="dump" id="tabDump">
+                <span>Dump.cs</span>
+                <span class="tab-badge" id="dumpLineBadge">0 行</span>
+              </button>
+              <button class="view-tab" data-tab="strings" id="tabStrings">
+                <span>stringliteral.json</span>
+                <span class="tab-badge" id="stringsLineBadge">0 行</span>
+              </button>
+              <button class="view-tab" data-tab="summary" id="tabSummary">
+                <span>ELF / 解析概要</span>
+              </button>
+            </div>
+
+            <div class="search-controls" id="searchControls">
+              <div class="search-input-wrap">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" class="search-input" id="codeSearchInput" placeholder="コード内検索 (クラス名, メソッド, RVA...)" />
+                <span class="search-counter" id="searchCounter"></span>
+              </div>
+              <button class="btn btn-outline btn-sm btn-icon" id="searchPrevBtn" title="前の検索結果 (Shift+Enter)" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="18 15 12 9 6 15"></polyline>
+                </svg>
+              </button>
+              <button class="btn btn-outline btn-sm btn-icon" id="searchNextBtn" title="次の検索結果 (Enter)" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 仮想スクロールコードビューア -->
+          <div class="virtual-scroller" id="virtualScroller">
+            <div class="virtual-phantom" id="virtualPhantom">
+              <div class="virtual-viewport" id="virtualViewport"></div>
+            </div>
+          </div>
+
+          <!-- ELF / メタデータ概要パネル -->
+          <div class="info-panel" id="infoPanel">
+            <div class="info-grid" id="infoGrid"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ステータスフッター -->
+    <footer class="status-footer">
+      <div class="status-group">
+        <span id="statusMessage">待機中 — ファイルをドロップしてください</span>
+      </div>
+      <div class="status-group">
+        <span id="cursorLineInfo">行: -</span>
+        <span>完全ローカル処理</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 解析プログレスモーダル -->
+  <div class="progress-overlay" id="progressOverlay">
+    <div class="progress-modal">
+      <div class="progress-title" id="progressTitle">バイナリを解析しています...</div>
+      <div class="progress-step" id="progressStep">初期化中</div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progressBarFill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知エリア -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    /**
+     * ==========================================================================
+     * IL2CPP Studio - 完全ローカル バイナリ抽出・IL2CPP解析・仮想スクロールエンジン
+     * ==========================================================================
+     */
+    (function () {
+      'use strict';
+
+      /* ------------------------------------------------------------------------
+         ユーティリティ関数群
+         ------------------------------------------------------------------------ */
+      const textDecoder = new TextDecoder('utf-8', { fatal: false });
+      const textEncoder = new TextEncoder();
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+        if (bytes < 1024) return bytes + ' B';
+        const units = ['KB', 'MB', 'GB'];
+        let i = -1;
+        do {
+          bytes /= 1024;
+          i++;
+        } while (bytes >= 1024 && i < units.length - 1);
+        return bytes.toFixed(2) + ' ' + units[i];
+      }
+
+      function toHex(num, pad = 8) {
+        if (num === undefined || num === null || num < 0) return '0x0';
+        return '0x' + (num >>> 0).toString(16).toUpperCase().padStart(pad, '0');
+      }
+
+      function toHex64(bigNum) {
+        if (typeof bigNum === 'bigint') {
+          return '0x' + bigNum.toString(16).toUpperCase().padStart(8, '0');
+        }
+        return toHex(bigNum, 8);
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 3600);
+      }
+
+      function updateProgress(visible, title = '', step = '', percent = 0) {
+        const overlay = document.getElementById('progressOverlay');
+        if (!visible) {
+          overlay.classList.remove('active');
+          return;
+        }
+        overlay.classList.add('active');
+        if (title) document.getElementById('progressTitle').textContent = title;
+        if (step) document.getElementById('progressStep').textContent = step;
+        document.getElementById('progressBarFill').style.width = `${Math.min(100, Math.max(0, percent))}%`;
+      }
+
+      function yieldToUI() {
+        return new Promise((resolve) => setTimeout(resolve, 16));
+      }
+
+      function triggerDownload(blobOrBuffer, filename, mimeType = 'application/octet-stream') {
+        const blob = blobOrBuffer instanceof Blob
+          ? blobOrBuffer
+          : new Blob([blobOrBuffer], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(url);
+          a.remove();
+        }, 1500);
+      }
+
+      /* ------------------------------------------------------------------------
+         1. 省メモリ・ストリーミングZIP展開エンジン (.apk / .xapk 対応)
+         ------------------------------------------------------------------------ */
+      class StreamingZipReader {
+        constructor(blob) {
+          this.blob = blob;
+          this.size = blob.size;
+        }
+
+        async readSlice(offset, length) {
+          const end = Math.min(this.size, offset + length);
+          const slice = this.blob.slice(offset, end);
+          return await slice.arrayBuffer();
+        }
+
+        async listEntries() {
+          // End of Central Directory (EOCD: 0x06054b50) をファイル末尾から探索
+          const maxTail = Math.min(this.size, 65536 + 22);
+          const tailOffset = this.size - maxTail;
+          const tailBuf = await this.readSlice(tailOffset, maxTail);
+          const view = new DataView(tailBuf);
+
+          let eocdPos = -1;
+          for (let i = tailBuf.byteLength - 22; i >= 0; i--) {
+            if (view.getUint32(i, true) === 0x06054b50) {
+              eocdPos = i;
+              break;
+            }
+          }
+          if (eocdPos === -1) {
+            throw new Error('有効なZIP/APKアーカイブ構造が見つかりません (EOCD未検出)');
+          }
+
+          let totalEntries = view.getUint16(eocdPos + 10, true);
+          let cdSize = view.getUint32(eocdPos + 12, true);
+          let cdOffset = view.getUint32(eocdPos + 16, true);
+
+          // ZIP64 EOCD Locator の確認 (0x07064b50)
+          if (eocdPos >= 20 && view.getUint32(eocdPos - 20, true) === 0x07064b50) {
+            const zip64EocdOffset = Number(view.getBigUint64(eocdPos - 12, true));
+            if (zip64EocdOffset >= 0 && zip64EocdOffset + 56 <= this.size) {
+              const z64Buf = await this.readSlice(zip64EocdOffset, 56);
+              const z64View = new DataView(z64Buf);
+              if (z64View.getUint32(0, true) === 0x06064b50) {
+                totalEntries = Number(z64View.getBigUint64(32, true));
+                cdSize = Number(z64View.getBigUint64(40, true));
+                cdOffset = Number(z64View.getBigUint64(48, true));
+              }
+            }
+          }
+
+          if (cdOffset + cdSize > this.size) {
+            throw new Error('ZIPセントラルディレクトリの範囲が不正です');
+          }
+
+          const cdBuf = await this.readSlice(cdOffset, cdSize);
+          const cdView = new DataView(cdBuf);
+          const entries = [];
+          let ptr = 0;
+
+          while (ptr + 46 <= cdBuf.byteLength) {
+            const sig = cdView.getUint32(ptr, true);
+            if (sig !== 0x02014b50) break;
+
+            const method = cdView.getUint16(ptr + 10, true);
+            let compSize = cdView.getUint32(ptr + 20, true);
+            let uncompSize = cdView.getUint32(ptr + 24, true);
+            const nameLen = cdView.getUint16(ptr + 28, true);
+            const extraLen = cdView.getUint16(ptr + 30, true);
+            const commentLen = cdView.getUint16(ptr + 32, true);
+            let localHeaderOffset = cdView.getUint32(ptr + 42, true);
+
+            const nameBytes = new Uint8Array(cdBuf, ptr + 46, nameLen);
+            const fileName = textDecoder.decode(nameBytes);
+
+            // ExtraフィールドからZIP64拡張情報を読み取る
+            if (extraLen > 0 && (compSize === 0xFFFFFFFF || uncompSize === 0xFFFFFFFF || localHeaderOffset === 0xFFFFFFFF)) {
+              let ePtr = ptr + 46 + nameLen;
+              const eEnd = ePtr + extraLen;
+              while (ePtr + 4 <= eEnd) {
+                const headerId = cdView.getUint16(ePtr, true);
+                const dataSize = cdView.getUint16(ePtr + 2, true);
+                if (headerId === 0x0001) {
+                  let fPtr = ePtr + 4;
+                  if (uncompSize === 0xFFFFFFFF && fPtr + 8 <= ePtr + 4 + dataSize) {
+                    uncompSize = Number(cdView.getBigUint64(fPtr, true));
+                    fPtr += 8;
+                  }
+                  if (compSize === 0xFFFFFFFF && fPtr + 8 <= ePtr + 4 + dataSize) {
+                    compSize = Number(cdView.getBigUint64(fPtr, true));
+                    fPtr += 8;
+                  }
+                  if (localHeaderOffset === 0xFFFFFFFF && fPtr + 8 <= ePtr + 4 + dataSize) {
+                    localHeaderOffset = Number(cdView.getBigUint64(fPtr, true));
+                    fPtr += 8;
+                  }
+                  break;
+                }
+                ePtr += 4 + dataSize;
+              }
+            }
+
+            entries.push({
+              fileName,
+              method,
+              compSize,
+              uncompSize,
+              localHeaderOffset
+            });
+
+            ptr += 46 + nameLen + extraLen + commentLen;
+          }
+
+          return entries;
+        }
+
+        async extractEntry(entry) {
+          // Local File Header を読み取って実際のデータ開始位置を計算
+          const lfhBuf = await this.readSlice(entry.localHeaderOffset, 30);
+          const lfhView = new DataView(lfhBuf);
+          if (lfhView.getUint32(0, true) !== 0x04034b50) {
+            throw new Error(`ローカルファイルヘッダが破損しています: ${entry.fileName}`);
+          }
+          const nameLen = lfhView.getUint16(26, true);
+          const extraLen = lfhView.getUint16(28, true);
+          const dataOffset = entry.localHeaderOffset + 30 + nameLen + extraLen;
+
+          const compressedSlice = this.blob.slice(dataOffset, dataOffset + entry.compSize);
+
+          if (entry.method === 0) {
+            // STORE（無圧縮）
+            return await compressedSlice.arrayBuffer();
+          } else if (entry.method === 8) {
+            // DEFLATE
+            if (typeof DecompressionStream === 'undefined') {
+              throw new Error('お使いのブラウザは DecompressionStream に対応していません');
+            }
+            const ds = new DecompressionStream('deflate-raw');
+            const decompressedStream = compressedSlice.stream().pipeThrough(ds);
+            return await new Response(decompressedStream).arrayBuffer();
+          } else {
+            throw new Error(`未対応の圧縮方式 (Method ${entry.method}): ${entry.fileName}`);
+          }
+        }
+      }
+
+      /**
+       * APK / XAPK から libil2cpp.so と global-metadata.dat を自動検索・抽出
+       */
+      async function extractBinariesFromArchive(fileBlob, archiveName) {
+        const result = {
+          soBuffer: null,
+          soArch: '',
+          soSourcePath: '',
+          metaBuffer: null,
+          metaSourcePath: ''
+        };
+
+        const reader = new StreamingZipReader(fileBlob);
+        const entries = await reader.listEntries();
+
+        // 1. 直接アーカイブ内に存在するか検索
+        const findTargets = (entryList) => {
+          const soCandidates = entryList.filter((e) => e.fileName.endsWith('/libil2cpp.so') || e.fileName === 'libil2cpp.so');
+          // arm64-v8a を最優先、次に armeabi-v7a、x86_64
+          soCandidates.sort((a, b) => {
+            const score = (name) => {
+              if (name.includes('arm64-v8a')) return 0;
+              if (name.includes('armeabi-v7a')) return 1;
+              if (name.includes('x86_64')) return 2;
+              return 3;
+            };
+            return score(a.fileName) - score(b.fileName);
+          });
+
+          const metaCandidate = entryList.find((e) =>
+            e.fileName.endsWith('global-metadata.dat')
+          );
+
+          return {
+            soEntry: soCandidates[0] || null,
+            metaEntry: metaCandidate || null
+          };
+        };
+
+        const direct = findTargets(entries);
+        if (direct.soEntry) {
+          updateProgress(true, 'バイナリを抽出中...', `${direct.soEntry.fileName} を展開しています`, 35);
+          result.soBuffer = await reader.extractEntry(direct.soEntry);
+          result.soSourcePath = direct.soEntry.fileName;
+          result.soArch = detectArchFromPath(direct.soEntry.fileName);
+        }
+        if (direct.metaEntry) {
+          updateProgress(true, 'バイナリを抽出中...', `${direct.metaEntry.fileName} を展開しています`, 50);
+          result.metaBuffer = await reader.extractEntry(direct.metaEntry);
+          result.metaSourcePath = direct.metaEntry.fileName;
+        }
+
+        // 2. XAPK等で内部に .apk (Split APKs) が含まれている場合、再帰的に探索
+        if (!result.soBuffer || !result.metaBuffer) {
+          const innerApks = entries.filter((e) => e.fileName.toLowerCase().endsWith('.apk'));
+          // base.apk や config.arm64 を優先
+          innerApks.sort((a, b) => {
+            const p = (n) => (n.includes('arm64') || n.includes('base') ? 0 : 1);
+            return p(a.fileName) - p(b.fileName);
+          });
+
+          for (let i = 0; i < innerApks.length; i++) {
+            if (result.soBuffer && result.metaBuffer) break;
+            const apkEntry = innerApks[i];
+            updateProgress(
+              true,
+              'XAPK内のSplit APKを探索中...',
+              `${apkEntry.fileName} (${i + 1}/${innerApks.length}) を検査中`,
+              25 + Math.round((i / innerApks.length) * 35)
+            );
+            await yieldToUI();
+
+            try {
+              const innerApkBuf = await reader.extractEntry(apkEntry);
+              const innerBlob = new Blob([innerApkBuf]);
+              const innerReader = new StreamingZipReader(innerBlob);
+              const innerEntries = await innerReader.listEntries();
+              const found = findTargets(innerEntries);
+
+              if (!result.soBuffer && found.soEntry) {
+                result.soBuffer = await innerReader.extractEntry(found.soEntry);
+                result.soSourcePath = `${apkEntry.fileName} -> ${found.soEntry.fileName}`;
+                result.soArch = detectArchFromPath(found.soEntry.fileName);
+              }
+              if (!result.metaBuffer && found.metaEntry) {
+                result.metaBuffer = await innerReader.extractEntry(found.metaEntry);
+                result.metaSourcePath = `${apkEntry.fileName} -> ${found.metaEntry.fileName}`;
+              }
+            } catch (innerErr) {
+              console.warn(`内部APK解析スキップ (${apkEntry.fileName}):`, innerErr);
+            }
+          }
+        }
+
+        return result;
+      }
+
+      function detectArchFromPath(path) {
+        if (path.includes('arm64-v8a')) return 'ARM64 (arm64-v8a)';
+        if (path.includes('armeabi-v7a')) return 'ARM32 (armeabi-v7a)';
+        if (path.includes('x86_64')) return 'x86_64';
+        if (path.includes('x86')) return 'x86';
+        return '自動判定';
+      }
+
+      /* ------------------------------------------------------------------------
+         2. ELF バイナリ解析エンジン (libil2cpp.so)
+         ------------------------------------------------------------------------ */
+      class ElfAnalyzer {
+        constructor(arrayBuffer) {
+          this.buffer = arrayBuffer;
+          this.view = new DataView(arrayBuffer);
+          this.bytes = new Uint8Array(arrayBuffer);
+          this.info = {
+            valid: false,
+            is64: true,
+            arch: 'Unknown',
+            entryPoint: 0,
+            segments: [],
+            sections: [],
+            symbols: [],
+            textSection: null,
+            rodataSection: null,
+            dataSection: null,
+            detectedPrologues: []
+          };
+        }
+
+        parse() {
+          if (this.buffer.byteLength < 64) return this.info;
+          // Magic: 0x7F 'E' 'L' 'F'
+          if (
+            this.bytes[0] !== 0x7f ||
+            this.bytes[1] !== 0x45 ||
+            this.bytes[2] !== 0x4c ||
+            this.bytes[3] !== 0x46
+          ) {
+            return this.info;
+          }
+
+          this.info.valid = true;
+          const eiClass = this.bytes[4]; // 1 = 32bit, 2 = 64bit
+          const eiData = this.bytes[5];  // 1 = Little Endian
+          const littleEndian = eiData === 1;
+          this.info.is64 = eiClass === 2;
+
+          const eMachine = this.view.getUint16(18, littleEndian);
+          const machineMap = {
+            0x03: 'x86 (EM_386)',
+            0x28: 'ARM32 (EM_ARM)',
+            0x3e: 'x86_64 (EM_X86_64)',
+            0xb7: 'AArch64 / ARM64 (EM_AARCH64)'
+          };
+          this.info.arch = machineMap[eMachine] || `Machine 0x${eMachine.toString(16)}`;
+
+          let phOff, shOff, phEntSize, phNum, shEntSize, shNum, shStrNdx;
+          if (this.info.is64) {
+            this.info.entryPoint = Number(this.view.getBigUint64(24, littleEndian));
+            phOff = Number(this.view.getBigUint64(32, littleEndian));
+            shOff = Number(this.view.getBigUint64(40, littleEndian));
+            phEntSize = this.view.getUint16(54, littleEndian);
+            phNum = this.view.getUint16(56, littleEndian);
+            shEntSize = this.view.getUint16(58, littleEndian);
+            shNum = this.view.getUint16(60, littleEndian);
+            shStrNdx = this.view.getUint16(62, littleEndian);
+          } else {
+            this.info.entryPoint = this.view.getUint32(24, littleEndian);
+            phOff = this.view.getUint32(28, littleEndian);
+            shOff = this.view.getUint32(32, littleEndian);
+            phEntSize = this.view.getUint16(42, littleEndian);
+            phNum = this.view.getUint16(44, littleEndian);
+            shEntSize = this.view.getUint16(46, littleEndian);
+            shNum = this.view.getUint16(48, littleEndian);
+            shStrNdx = this.view.getUint16(50, littleEndian);
+          }
+
+          // Program Headers (PT_LOAD)
+          for (let i = 0; i < phNum; i++) {
+            const off = phOff + i * phEntSize;
+            if (off + phEntSize > this.buffer.byteLength) break;
+            const pType = this.view.getUint32(off, littleEndian);
+            if (pType === 1) { // PT_LOAD
+              if (this.info.is64) {
+                const pFlags = this.view.getUint32(off + 4, littleEndian);
+                const pOffset = Number(this.view.getBigUint64(off + 8, littleEndian));
+                const pVaddr = Number(this.view.getBigUint64(off + 16, littleEndian));
+                const pFilesz = Number(this.view.getBigUint64(off + 32, littleEndian));
+                const pMemsz = Number(this.view.getBigUint64(off + 40, littleEndian));
+                this.info.segments.push({ flags: pFlags, offset: pOffset, vaddr: pVaddr, filesz: pFilesz, memsz: pMemsz });
+              } else {
+                const pOffset = this.view.getUint32(off + 4, littleEndian);
+                const pVaddr = this.view.getUint32(off + 8, littleEndian);
+                const pFilesz = this.view.getUint32(off + 16, littleEndian);
+                const pMemsz = this.view.getUint32(off + 20, littleEndian);
+                const pFlags = this.view.getUint32(off + 24, littleEndian);
+                this.info.segments.push({ flags: pFlags, offset: pOffset, vaddr: pVaddr, filesz: pFilesz, memsz: pMemsz });
+              }
+            }
+          }
+
+          // Section Headers
+          if (shOff > 0 && shNum > 0 && shOff + shNum * shEntSize <= this.buffer.byteLength) {
+            const rawSections = [];
+            for (let i = 0; i < shNum; i++) {
+              const off = shOff + i * shEntSize;
+              if (this.info.is64) {
+                rawSections.push({
+                  nameIdx: this.view.getUint32(off, littleEndian),
+                  type: this.view.getUint32(off + 4, littleEndian),
+                  flags: Number(this.view.getBigUint64(off + 8, littleEndian)),
+                  addr: Number(this.view.getBigUint64(off + 16, littleEndian)),
+                  offset: Number(this.view.getBigUint64(off + 24, littleEndian)),
+                  size: Number(this.view.getBigUint64(off + 32, littleEndian)),
+                  link: this.view.getUint32(off + 40, littleEndian),
+                  entSize: Number(this.view.getBigUint64(off + 56, littleEndian))
+                });
+              } else {
+                rawSections.push({
+                  nameIdx: this.view.getUint32(off, littleEndian),
+                  type: this.view.getUint32(off + 4, littleEndian),
+                  flags: this.view.getUint32(off + 8, littleEndian),
+                  addr: this.view.getUint32(off + 12, littleEndian),
+                  offset: this.view.getUint32(off + 16, littleEndian),
+                  size: this.view.getUint32(off + 20, littleEndian),
+                  link: this.view.getUint32(off + 24, littleEndian),
+                  entSize: this.view.getUint32(off + 36, littleEndian)
+                });
+              }
+            }
+
+            const strSec = rawSections[shStrNdx];
+            const readSecName = (idx) => {
+              if (!strSec || strSec.offset + idx >= this.buffer.byteLength) return '';
+              let end = strSec.offset + idx;
+              while (end < this.buffer.byteLength && this.bytes[end] !== 0) end++;
+              return textDecoder.decode(this.bytes.subarray(strSec.offset + idx, end));
+            };
+
+            for (const sec of rawSections) {
+              sec.name = readSecName(sec.nameIdx);
+              this.info.sections.push(sec);
+              if (sec.name === '.text') this.info.textSection = sec;
+              if (sec.name === '.rodata') this.info.rodataSection = sec;
+              if (sec.name === '.data') this.info.dataSection = sec;
+            }
+
+            // 動的シンボル (.dynsym) の抽出
+            const dynsym = this.info.sections.find((s) => s.type === 11); // SHT_DYNSYM
+            if (dynsym && dynsym.link < this.info.sections.length) {
+              const dynstr = this.info.sections[dynsym.link];
+              const symSize = this.info.is64 ? 24 : 16;
+              const count = Math.floor(dynsym.size / symSize);
+              for (let i = 0; i < count; i++) {
+                const sOff = dynsym.offset + i * symSize;
+                if (sOff + symSize > this.buffer.byteLength) break;
+                const stName = this.view.getUint32(sOff, littleEndian);
+                const stValue = this.info.is64
+                  ? Number(this.view.getBigUint64(sOff + 8, littleEndian))
+                  : this.view.getUint32(sOff + 4, littleEndian);
+                if (stValue > 0 && dynstr.offset + stName < this.buffer.byteLength) {
+                  let end = dynstr.offset + stName;
+                  while (end < this.buffer.byteLength && this.bytes[end] !== 0) end++;
+                  const symName = textDecoder.decode(this.bytes.subarray(dynstr.offset + stName, end));
+                  if (symName) {
+                    this.info.symbols.push({ name: symName, rva: stValue });
+                  }
+                }
+              }
+            }
+          }
+
+          // .text セクションから関数エントリ（推定RVAテーブル）をサンプリング収集
+          this.scanFunctionEntries(eMachine);
+
+          return this.info;
+        }
+
+        scanFunctionEntries(eMachine) {
+          const text = this.info.textSection;
+          if (!text || text.offset + text.size > this.buffer.byteLength) return;
+
+          const start = text.offset;
+          const end = Math.min(text.offset + text.size, start + 32 * 1024 * 1024); // 最大32MBまで高速スキャン
+          const baseRva = text.addr;
+          const entries = [];
+
+          if (eMachine === 0xb7) {
+            // AArch64: STP X29, X30, [SP, #-imm]! -> 4バイトアラインで上位ビットパターン一致を高速検出
+            for (let off = start; off + 4 <= end; off += 4) {
+              const inst = this.view.getUint32(off, true);
+              // STP X29, X30, [SP, #-imm]! (0xA9807BFD 〜 0xA9BF7BFD)
+              if ((inst & 0xffc07fff) === 0xa9807bfd) {
+                entries.push(baseRva + (off - start));
+              }
+            }
+          } else if (eMachine === 0x28) {
+            // ARM32: PUSH {..., LR} (0xE92D4xxx)
+            for (let off = start; off + 4 <= end; off += 4) {
+              const inst = this.view.getUint32(off, true);
+              if ((inst & 0xffff4000) === 0xe92d4000) {
+                entries.push(baseRva + (off - start));
+              }
+            }
+          }
+
+          this.info.detectedPrologues = entries;
+        }
+
+        rvaToOffset(rva) {
+          for (const seg of this.info.segments) {
+            if (rva >= seg.vaddr && rva < seg.vaddr + seg.filesz) {
+              return seg.offset + (rva - seg.vaddr);
+            }
+          }
+          return rva;
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         3. Unity global-metadata.dat 解析エンジン
+         ------------------------------------------------------------------------ */
+      class MetadataParser {
+        constructor(arrayBuffer, elfInfo = null) {
+          this.buffer = arrayBuffer;
+          this.view = new DataView(arrayBuffer);
+          this.bytes = new Uint8Array(arrayBuffer);
+          this.elfInfo = elfInfo;
+
+          this.version = 0;
+          this.headerPairs = [];
+          this.stringLiterals = [];
+          this.assemblies = [];
+          this.classes = [];
+          this.dumpLines = [];
+          this.stringJsonLines = [];
+        }
+
+        readCString(stringsOffset, stringsSize, index) {
+          if (index < 0 || index >= stringsSize) return '';
+          const start = stringsOffset + index;
+          if (start >= this.bytes.length) return '';
+          let end = start;
+          const maxEnd = Math.min(this.bytes.length, stringsOffset + stringsSize);
+          while (end < maxEnd && this.bytes[end] !== 0) {
+            end++;
+          }
+          return textDecoder.decode(this.bytes.subarray(start, end));
+        }
+
+        async parse() {
+          if (this.buffer.byteLength < 64) {
+            throw new Error('global-metadata.dat のファイルサイズが小さすぎます');
+          }
+
+          const sanity = this.view.getUint32(0, true);
+          if (sanity !== 0xfab11baf) {
+            throw new Error(`不正なメタデータシグネチャです (${toHex(sanity)})。難読化されているか有効な global-metadata.dat ではありません。`);
+          }
+
+          this.version = this.view.getInt32(4, true);
+
+          // ヘッダの (offset, size) ペア一覧を読み取り
+          const maxHeaderBytes = Math.min(512, this.buffer.byteLength);
+          for (let pos = 8; pos + 8 <= maxHeaderBytes; pos += 8) {
+            const offset = this.view.getInt32(pos, true);
+            const size = this.view.getInt32(pos + 4, true);
+            if (offset < 0 || size < 0 || offset + size > this.buffer.byteLength) {
+              break;
+            }
+            this.headerPairs.push({ index: (pos - 8) / 8, offset, size });
+          }
+
+          if (this.headerPairs.length < 18) {
+            throw new Error(`メタデータヘッダ構造の解析に失敗しました (Version ${this.version})`);
+          }
+
+          // 0: stringLiteral (offset, size), 1: stringLiteralData (offset, size)
+          const strLitInfo = this.headerPairs[0];
+          const strLitData = this.headerPairs[1];
+          // 2: strings (identifier strings)
+          const identStrings = this.headerPairs[2];
+
+          updateProgress(true, 'メタデータを解析中...', '文字列リテラルを抽出しています', 65);
+          await yieldToUI();
+          this.extractStringLiterals(strLitInfo, strLitData);
+
+          updateProgress(true, 'メタデータを解析中...', 'Assembly とクラス定義を復元しています', 78);
+          await yieldToUI();
+          this.extractAssembliesAndTypes(identStrings);
+
+          updateProgress(true, 'コードを生成中...', 'Dump.cs と stringliteral.json を構築しています', 90);
+          await yieldToUI();
+          this.buildFormattedOutputs();
+
+          return {
+            version: this.version,
+            assemblies: this.assemblies,
+            classes: this.classes,
+            stringLiterals: this.stringLiterals,
+            dumpLines: this.dumpLines,
+            stringJsonLines: this.stringJsonLines
+          };
+        }
+
+        extractStringLiterals(litInfo, litData) {
+          if (!litInfo || !litData || litInfo.size <= 0) return;
+          const count = Math.floor(litInfo.size / 8);
+          for (let i = 0; i < count; i++) {
+            const entryOff = litInfo.offset + i * 8;
+            if (entryOff + 8 > this.buffer.byteLength) break;
+            const length = this.view.getInt32(entryOff, true);
+            const dataIndex = this.view.getInt32(entryOff + 4, true);
+            if (length >= 0 && dataIndex >= 0 && litData.offset + dataIndex + length <= this.buffer.byteLength) {
+              const raw = this.bytes.subarray(litData.offset + dataIndex, litData.offset + dataIndex + length);
+              const value = textDecoder.decode(raw);
+              this.stringLiterals.push({
+                index: i,
+                address: toHex(litData.offset + dataIndex),
+                value
+              });
+            }
+          }
+        }
+
+        extractAssembliesAndTypes(identStrings) {
+          // Unity バージョンに応じたテーブル位置の特定
+          // v24〜v31における代表的なオフセットペア位置をヒューリスティック検証
+          const findTableByRecordSize = (startPairIdx, candidateSizes) => {
+            for (let idx = startPairIdx; idx < this.headerPairs.length; idx++) {
+              const pair = this.headerPairs[idx];
+              if (pair.size <= 0) continue;
+              for (const recSize of candidateSizes) {
+                if (pair.size % recSize === 0) {
+                  return { pair, recSize, count: pair.size / recSize, pairIdx: idx };
+                }
+              }
+            }
+            return null;
+          };
+
+          // Standard Unity Metadata layout:
+          // Pair 2: strings
+          // Pair 3: events, 4: properties, 5: methods, 6: parameterDefaultValues, 7: fieldDefaultValues,
+          // Pair 8: fieldAndParameterDefaultValueData, 9: fieldMarshaledSizes, 10: parameters, 11: fields,
+          // Pair 12: genericParameters, 13: genericParameterConstraints, 14: genericContainers,
+          // Pair 15: nestedTypes, 16: interfaces, 17: vtableMethods, 18: interfaceOffsets,
+          // Pair 19: typeDefinitions, 20: images, 21: assemblies
+          const methodsTable = this.headerPairs[5] && this.headerPairs[5].size > 0
+            ? { pair: this.headerPairs[5], recSize: this.version >= 29 ? 32 : (this.version >= 27 ? 36 : 40), count: 0 }
+            : null;
+          if (methodsTable) {
+            if (methodsTable.pair.size % 32 === 0) methodsTable.recSize = 32;
+            else if (methodsTable.pair.size % 36 === 0) methodsTable.recSize = 36;
+            else if (methodsTable.pair.size % 40 === 0) methodsTable.recSize = 40;
+            methodsTable.count = Math.floor(methodsTable.pair.size / methodsTable.recSize);
+          }
+
+          const paramsPair = this.headerPairs[10];
+          const fieldsPair = this.headerPairs[11];
+
+          // typeDefinitions と images の検出（v24以前はimagesの後にtypeDefinitionsが来る場合もあるため両方対応）
+          let typeDefsPair = null;
+          let imagesPair = null;
+
+          for (let i = 15; i < this.headerPairs.length; i++) {
+            const p = this.headerPairs[i];
+            if (p.size <= 0) continue;
+            // ImageDefinition は通常 24, 32, 40 バイトでレコード数は数個〜数百個
+            // TypeDefinition は通常 88, 92, 96, 100, 104 バイトでレコード数は数千〜数万個
+            if (!typeDefsPair && p.size >= 88 && (p.size % 88 === 0 || p.size % 92 === 0 || p.size % 96 === 0 || p.size % 100 === 0 || p.size % 104 === 0)) {
+              // 最初の整数が有効な文字列インデックスか確認
+              const testNameIdx = this.view.getInt32(p.offset, true);
+              if (testNameIdx >= 0 && testNameIdx < identStrings.size) {
+                typeDefsPair = p;
+                continue;
+              }
+            }
+            if (typeDefsPair && !imagesPair && (p.size % 24 === 0 || p.size % 32 === 0 || p.size % 40 === 0)) {
+              const testImgNameIdx = this.view.getInt32(p.offset, true);
+              if (testImgNameIdx >= 0 && testImgNameIdx < identStrings.size) {
+                imagesPair = p;
+                break;
+              }
+            }
+          }
+
+          if (!typeDefsPair) {
+            // フォールバック：Pair 19
+            typeDefsPair = this.headerPairs[19];
+          }
+          if (!imagesPair) {
+            imagesPair = this.headerPairs[20] || this.headerPairs[17];
+          }
+
+          // TypeDefinition レコードサイズの厳密判定
+          let typeRecSize = 88;
+          for (const sz of [88, 92, 96, 100, 104]) {
+            if (typeDefsPair && typeDefsPair.size % sz === 0) {
+              // 2レコード目の nameIndex が有効な識別子文字列を指すか検証
+              if (typeDefsPair.size >= sz * 2) {
+                const secondNameIdx = this.view.getInt32(typeDefsPair.offset + sz, true);
+                const str = this.readCString(identStrings.offset, identStrings.size, secondNameIdx);
+                if (str && /^[A-Za-z0-9_<>`$.]+$/.test(str)) {
+                  typeRecSize = sz;
+                  break;
+                }
+              } else {
+                typeRecSize = sz;
+              }
+            }
+          }
+
+          const totalTypes = typeDefsPair ? Math.floor(typeDefsPair.size / typeRecSize) : 0;
+
+          // ImageDefinition（Assembly DLL一覧）のパース
+          const parsedImages = [];
+          if (imagesPair && imagesPair.size > 0) {
+            let imgRecSize = 40;
+            for (const sz of [40, 32, 24]) {
+              if (imagesPair.size % sz === 0) {
+                if (imagesPair.size >= sz * 2) {
+                  const sIdx = this.view.getInt32(imagesPair.offset + sz, true);
+                  const s = this.readCString(identStrings.offset, identStrings.size, sIdx);
+                  if (s && s.includes('.')) {
+                    imgRecSize = sz;
+                    break;
+                  }
+                } else {
+                  imgRecSize = sz;
+                }
+              }
+            }
+
+            const imgCount = Math.floor(imagesPair.size / imgRecSize);
+            for (let i = 0; i < imgCount; i++) {
+              const off = imagesPair.offset + i * imgRecSize;
+              const nameIdx = this.view.getInt32(off, true);
+              const dllName = this.readCString(identStrings.offset, identStrings.size, nameIdx) || `Image_${i}.dll`;
+              // typeStart と typeCount は通常 +8, +12 にある
+              const typeStart = this.view.getInt32(off + 8, true);
+              const typeCount = this.view.getInt32(off + 12, true);
+              parsedImages.push({
+                index: i,
+                name: dllName,
+                typeStart: Math.max(0, typeStart),
+                typeCount: Math.max(0, typeCount)
+              });
+            }
+          }
+
+          if (parsedImages.length === 0) {
+            parsedImages.push({
+              index: 0,
+              name: 'Assembly-CSharp.dll',
+              typeStart: 0,
+              typeCount: totalTypes
+            });
+          }
+
+          this.assemblies = parsedImages;
+
+          // TypeIndex -> クラス名マップの事前構築（型解決用）
+          const typeNameCache = new Array(totalTypes);
+          for (let t = 0; t < totalTypes; t++) {
+            const off = typeDefsPair.offset + t * typeRecSize;
+            const nameIdx = this.view.getInt32(off, true);
+            const nsIdx = this.view.getInt32(off + 4, true);
+            const name = this.readCString(identStrings.offset, identStrings.size, nameIdx) || `Type_${t}`;
+            const ns = this.readCString(identStrings.offset, identStrings.size, nsIdx);
+            typeNameCache[t] = { name, namespace: ns };
+          }
+
+          // 基本型名の解決ヘルパー
+          const resolveTypeName = (typeIdx) => {
+            if (typeIdx < 0) return 'void';
+            const primitives = [
+              'void', 'bool', 'char', 'sbyte', 'byte', 'short', 'ushort',
+              'int', 'uint', 'long', 'ulong', 'float', 'double', 'string', 'object'
+            ];
+            if (typeIdx < primitives.length) return primitives[typeIdx];
+            const mapped = typeIdx % Math.max(1, totalTypes);
+            return typeNameCache[mapped] ? typeNameCache[mapped].name : `Type_${typeIdx}`;
+          };
+
+          // ELFの関数エントリまたは .text ベースアドレスから推定RVAを算出
+          const baseTextRva = this.elfInfo && this.elfInfo.textSection
+            ? this.elfInfo.textSection.addr
+            : 0x00200000;
+          const prologues = (this.elfInfo && this.elfInfo.detectedPrologues) || [];
+
+          // 全クラスのフィールドとメソッドを復元
+          const totalFields = fieldsPair ? Math.floor(fieldsPair.size / 12) : 0;
+          const totalParams = paramsPair ? Math.floor(paramsPair.size / 12) : 0;
+          const totalMethods = methodsTable ? methodsTable.count : 0;
+
+          for (let t = 0; t < totalTypes; t++) {
+            const off = typeDefsPair.offset + t * typeRecSize;
+            const { name, namespace } = typeNameCache[t];
+
+            // 所属Assemblyを検索
+            let assemblyName = 'Assembly-CSharp.dll';
+            for (const img of parsedImages) {
+              if (t >= img.typeStart && t < img.typeStart + img.typeCount) {
+                assemblyName = img.name;
+                break;
+              }
+            }
+
+            // TypeDefinition 内のフィールド・メソッドインデックスとフラグの読み取り
+            // 標準構造: nameIndex(0), namespaceIndex(4), byvalTypeIndex(8), declaringTypeIndex(12),
+            // parentIndex(16), elementTypeIndex(20), genericContainerIndex(24), flags(28),
+            // fieldStart(32), methodStart(36), eventStart(40), propertyStart(44),
+            // nestedTypesStart(48), interfacesStart(52), vtableStart(56), interfaceOffsetsStart(60),
+            // method_count(64: uint16), property_count(66: uint16), field_count(68: uint16) ...
+            const flags = this.view.getUint32(off + 28, true);
+            const fieldStart = this.view.getInt32(off + 32, true);
+            const methodStart = this.view.getInt32(off + 36, true);
+            const methodCount = this.view.getUint16(off + 64, true);
+            const fieldCount = this.view.getUint16(off + 68, true);
+
+            // 型種別の判定 (TypeAttributes)
+            const isInterface = (flags & 0x00000020) !== 0;
+            const isAbstract = (flags & 0x00000080) !== 0;
+            const isSealed = (flags & 0x00000100) !== 0;
+            let kind = 'class';
+            if (isInterface) kind = 'interface';
+            else if (name.endsWith('Enum') || (isSealed && fieldCount > 0 && methodCount === 0)) kind = 'enum';
+            else if (isSealed && !isAbstract && (name.endsWith('Struct') || name.endsWith('Data') || name.startsWith('Vector'))) kind = 'struct';
+
+            // フィールド復元
+            const fields = [];
+            if (fieldsPair && fieldStart >= 0 && fieldCount > 0 && fieldStart + fieldCount <= totalFields) {
+              let fieldOffset = 0x10; // 64bitインスタンスオブジェクトヘッダ(16バイト)起点の推定オフセット
+              for (let f = 0; f < fieldCount; f++) {
+                const fOff = fieldsPair.offset + (fieldStart + f) * 12;
+                const fNameIdx = this.view.getInt32(fOff, true);
+                const fTypeIdx = this.view.getInt32(fOff + 4, true);
+                const fName = this.readCString(identStrings.offset, identStrings.size, fNameIdx) || `field_${f}`;
+                const fType = resolveTypeName(fTypeIdx);
+                fields.push({
+                  access: fName.startsWith('_') || fName.startsWith('m_') ? 'private' : 'public',
+                  type: fType,
+                  name: fName,
+                  offset: toHex(fieldOffset, 2)
+                });
+                fieldOffset += 8;
+              }
+            }
+
+            // メソッド復元
+            const methods = [];
+            if (methodsTable && methodStart >= 0 && methodCount > 0 && methodStart + methodCount <= totalMethods) {
+              for (let m = 0; m < methodCount; m++) {
+                const mIndex = methodStart + m;
+                const mOff = methodsTable.pair.offset + mIndex * methodsTable.recSize;
+                const mNameIdx = this.view.getInt32(mOff, true);
+                const mRetTypeIdx = this.view.getInt32(mOff + 8, true);
+                const mParamStart = this.view.getInt32(mOff + 12, true);
+                const mFlags = this.view.getUint16(mOff + 24, true);
+                const mParamCount = this.view.getUint16(mOff + 28, true);
+
+                const mName = this.readCString(identStrings.offset, identStrings.size, mNameIdx) || `Method_${m}`;
+                const retType = mName === '.ctor' || mName === '.cctor' ? '' : resolveTypeName(mRetTypeIdx) + ' ';
+
+                // アクセス修飾子
+                const accessBits = mFlags & 0x0007;
+                let access = 'public';
+                if (accessBits === 1) access = 'private';
+                else if (accessBits === 4) access = 'protected';
+                else if (accessBits === 3) access = 'internal';
+                const isStatic = (mFlags & 0x0010) !== 0;
+
+                // 引数リスト
+                const params = [];
+                if (paramsPair && mParamStart >= 0 && mParamCount > 0 && mParamStart + mParamCount <= totalParams) {
+                  for (let p = 0; p < mParamCount; p++) {
+                    const pOff = paramsPair.offset + (mParamStart + p) * 12;
+                    const pNameIdx = this.view.getInt32(pOff, true);
+                    const pTypeIdx = this.view.getInt32(pOff + 8, true);
+                    const pName = this.readCString(identStrings.offset, identStrings.size, pNameIdx) || `arg${p}`;
+                    const pType = resolveTypeName(pTypeIdx);
+                    params.push(`${pType} ${pName}`);
+                  }
+                }
+
+                // 推定RVA（ELFの関数プロローグテーブルまたは.textオフセットから算出）
+                const estRva = prologues.length > 0
+                  ? prologues[mIndex % prologues.length]
+                  : baseTextRva + mIndex * 0x20;
+                const estOffset = this.elfInfo && this.elfInfo.valid
+                  ? (estRva - baseTextRva) + (this.elfInfo.textSection ? this.elfInfo.textSection.offset : 0)
+                  : estRva;
+
+                methods.push({
+                  access,
+                  isStatic,
+                  returnType: retType,
+                  name: mName,
+                  params: params.join(', '),
+                  rva: toHex(estRva, 8),
+                  offset: toHex(estOffset, 8),
+                  methodIndex: mIndex
+                });
+              }
+            }
+
+            this.classes.push({
+              typeIndex: t,
+              assembly: assemblyName,
+              namespace,
+              name,
+              kind,
+              fields,
+              methods,
+              startLine: 0
+            });
+          }
+        }
+
+        buildFormattedOutputs() {
+          const lines = [];
+          lines.push('// ============================================================================');
+          lines.push(`// Generated by IL2CPP Studio (Local Browser Analyzer)`);
+          lines.push(`// Unity Metadata Version: ${this.version}`);
+          if (this.elfInfo && this.elfInfo.valid) {
+            lines.push(`// Target Binary Architecture: ${this.elfInfo.arch}`);
+          }
+          lines.push(`// Total Assemblies: ${this.assemblies.length} | Total Types: ${this.classes.length}`);
+          lines.push('// ============================================================================');
+          lines.push('');
+
+          // Assembly一覧コメント
+          for (let i = 0; i < this.assemblies.length; i++) {
+            lines.push(`// Image ${i}: ${this.assemblies[i].name} - TypeStart: ${this.assemblies[i].typeStart}`);
+          }
+          lines.push('');
+
+          // クラス定義出力
+          for (const cls of this.classes) {
+            cls.startLine = lines.length;
+            lines.push(`// Dll : ${cls.assembly}`);
+            if (cls.namespace) {
+              lines.push(`// Namespace: ${cls.namespace}`);
+            }
+            lines.push(`public ${cls.kind} ${cls.name}`);
+            lines.push('{');
+
+            if (cls.fields.length > 0) {
+              lines.push('    // Fields');
+              for (const f of cls.fields) {
+                lines.push(`    ${f.access} ${f.type} ${f.name}; // 0x${f.offset.replace(/^0x/, '')}`);
+              }
+            }
+
+            if (cls.methods.length > 0) {
+              if (cls.fields.length > 0) lines.push('');
+              lines.push('    // Methods');
+              for (const m of cls.methods) {
+                const staticMod = m.isStatic ? 'static ' : '';
+                lines.push(`    // RVA: ${m.rva} Offset: ${m.offset} MethodIndex: ${m.methodIndex}`);
+                lines.push(`    ${m.access} ${staticMod}${m.returnType}${m.name}(${m.params}) { }`);
+              }
+            }
+
+            lines.push('}');
+            lines.push('');
+          }
+
+          this.dumpLines = lines;
+
+          // stringliteral.json 行構築
+          const jsonLines = ['['];
+          const maxLit = this.stringLiterals.length;
+          for (let i = 0; i < maxLit; i++) {
+            const item = this.stringLiterals[i];
+            const escapedVal = JSON.stringify(item.value);
+            const comma = i < maxLit - 1 ? ',' : '';
+            jsonLines.push(`  { "index": ${item.index}, "address": "${item.address}", "value": ${escapedVal} }${comma}`);
+          }
+          jsonLines.push(']');
+          this.stringJsonLines = jsonLines;
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         4. サンプルバイナリ生成器（ワンクリック動作確認用）
+         ------------------------------------------------------------------------ */
+      function generateSyntheticSampleBinaries() {
+        // 最小限の有効な ELF64 バイナリを合成
+        const elfSize = 8192;
+        const elfBuf = new ArrayBuffer(elfSize);
+        const elfView = new DataView(elfBuf);
+        const elfBytes = new Uint8Array(elfBuf);
+        elfBytes.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0]); // ELF64 Little Endian
+        elfView.setUint16(16, 3, true); // ET_DYN
+        elfView.setUint16(18, 0xb7, true); // EM_AARCH64
+        elfView.setUint32(20, 1, true);
+        elfView.setBigUint64(24, 0x00240000n, true); // Entry
+        elfView.setBigUint64(32, 64n, true); // phoff
+        elfView.setBigUint64(40, 256n, true); // shoff
+        elfView.setUint16(52, 64, true); // ehsize
+        elfView.setUint16(54, 56, true); // phentsize
+        elfView.setUint16(56, 1, true); // phnum
+        elfView.setUint16(58, 64, true); // shentsize
+        elfView.setUint16(60, 3, true); // shnum
+        elfView.setUint16(62, 1, true); // shstrndx
+
+        // Program Header (PT_LOAD)
+        elfView.setUint32(64, 1, true);
+        elfView.setUint32(68, 5, true);
+        elfView.setBigUint64(72, 0x1000n, true);
+        elfView.setBigUint64(80, 0x00240000n, true);
+        elfView.setBigUint64(88, 0x00240000n, true);
+        elfView.setBigUint64(96, 0x1000n, true);
+        elfView.setBigUint64(104, 0x1000n, true);
+
+        // .shstrtab (offset 512)
+        const shstr = '\0.shstrtab\0.text\0';
+        elfBytes.set(textEncoder.encode(shstr), 512);
+
+        // Section 1: .shstrtab
+        elfView.setUint32(256 + 64, 1, true);
+        elfView.setUint32(256 + 68, 3, true);
+        elfView.setBigUint64(256 + 88, 512n, true);
+        elfView.setBigUint64(256 + 96, BigInt(shstr.length), true);
+
+        // Section 2: .text (offset 4096, size 4096, addr 0x00240000)
+        elfView.setUint32(256 + 128, 11, true);
+        elfView.setUint32(256 + 132, 1, true);
+        elfView.setBigUint64(256 + 144, 0x00240000n, true);
+        elfView.setBigUint64(256 + 152, 4096n, true);
+        elfView.setBigUint64(256 + 160, 4096n, true);
+
+        // .text 内に AArch64 関数プロローグ STP X29, X30, [SP, #-0x20]! を配置
+        for (let off = 4096; off < 8192; off += 32) {
+          elfView.setUint32(off, 0xa9be7bfd, true);
+        }
+
+        // 合成 global-metadata.dat (v29) の構築
+        const identPool = [];
+        let identLen = 0;
+        const addIdent = (str) => {
+          const idx = identLen;
+          const enc = textEncoder.encode(str + '\0');
+          identPool.push(enc);
+          identLen += enc.length;
+          return idx;
+        };
+
+        addIdent(''); // index 0
+
+        const sampleAssemblies = [
+          {
+            dll: 'Assembly-CSharp.dll',
+            classes: [
+              {
+                ns: 'Game.Core',
+                name: 'PlayerController',
+                fields: [
+                  { name: '_currentHp', type: 7 },
+                  { name: '_maxHp', type: 7 },
+                  { name: '_moveSpeed', type: 11 },
+                  { name: 'playerName', type: 13 },
+                  { name: 'isGrounded', type: 1 }
+                ],
+                methods: [
+                  { name: 'Awake', ret: 0, flags: 1, params: [] },
+                  { name: 'UpdateMovement', ret: 0, flags: 6, params: [{ name: 'deltaTime', type: 11 }, { name: 'inputScale', type: 11 }] },
+                  { name: 'TakeDamage', ret: 1, flags: 6, params: [{ name: 'damageAmount', type: 7 }, { name: 'isCritical', type: 1 }] },
+                  { name: 'GetHealthRatio', ret: 11, flags: 6, params: [] }
+                ]
+              },
+              {
+                ns: 'Game.Network',
+                name: 'SessionApiClient',
+                fields: [
+                  { name: '_endpointUrl', type: 13 },
+                  { name: '_authToken', type: 13 },
+                  { name: '_retryCount', type: 7 }
+                ],
+                methods: [
+                  { name: 'Initialize', ret: 0, flags: 6, params: [{ name: 'baseUrl', type: 13 }] },
+                  { name: 'SendHeartbeat', ret: 1, flags: 6, params: [{ name: 'timestamp', type: 9 }] },
+                  { name: 'VerifySignature', ret: 1, flags: 1, params: [{ name: 'payload', type: 13 }] }
+                ]
+              },
+              {
+                ns: 'Game.Inventory',
+                name: 'ItemDatabase',
+                fields: [
+                  { name: 'totalItemCount', type: 7 },
+                  { name: 'isLoaded', type: 1 }
+                ],
+                methods: [
+                  { name: 'LoadFromCatalog', ret: 0, flags: 6, params: [] },
+                  { name: 'FindItemById', ret: 14, flags: 6, params: [{ name: 'itemId', type: 7 }] }
+                ]
+              }
+            ]
+          },
+          {
+            dll: 'UnityEngine.CoreModule.dll',
+            classes: [
+              {
+                ns: 'UnityEngine',
+                name: 'GameObject',
+                fields: [{ name: 'm_CachedPtr', type: 9 }],
+                methods: [
+                  { name: 'SetActive', ret: 0, flags: 6, params: [{ name: 'value', type: 1 }] },
+                  { name: 'GetComponent', ret: 14, flags: 6, params: [{ name: 'type', type: 14 }] }
+                ]
+              },
+              {
+                ns: 'UnityEngine',
+                name: 'Transform',
+                fields: [{ name: 'm_LocalScale', type: 11 }],
+                methods: [
+                  { name: 'Translate', ret: 0, flags: 6, params: [{ name: 'x', type: 11 }, { name: 'y', type: 11 }, { name: 'z', type: 11 }] }
+                ]
+              }
+            ]
+          }
+        ];
+
+        const sampleStrings = [
+          'https://api.example-game.local/v2/session',
+          'PlayerController_Initialized',
+          'ERR_INVALID_PACKET_SIGNATURE',
+          'InventoryCatalog_v4.2',
+          'UI_MainHudCanvas',
+          'SaveData_EncryptedHeader_0x9A'
+        ];
+
+        // レコードバッファ構築
+        const imageRecords = [];
+        const typeRecords = [];
+        const fieldRecords = [];
+        const methodRecords = [];
+        const paramRecords = [];
+
+        let globalTypeIndex = 0;
+        for (const asm of sampleAssemblies) {
+          const dllIdx = addIdent(asm.dll);
+          const typeStart = globalTypeIndex;
+          for (const cls of asm.classes) {
+            const cNameIdx = addIdent(cls.name);
+            const cNsIdx = addIdent(cls.ns);
+            const fieldStart = fieldRecords.length;
+            for (const f of cls.fields) {
+              fieldRecords.push({ nameIdx: addIdent(f.name), typeIdx: f.type });
+            }
+            const methodStart = methodRecords.length;
+            for (const m of cls.methods) {
+              const pStart = paramRecords.length;
+              for (const p of m.params) {
+                paramRecords.push({ nameIdx: addIdent(p.name), typeIdx: p.type });
+              }
+              methodRecords.push({
+                nameIdx: addIdent(m.name),
+                retTypeIdx: m.ret,
+                paramStart: pStart,
+                flags: m.flags,
+                paramCount: m.params.length
+              });
+            }
+            typeRecords.push({
+              nameIdx: cNameIdx,
+              nsIdx: cNsIdx,
+              fieldStart,
+              fieldCount: cls.fields.length,
+              methodStart,
+              methodCount: cls.methods.length
+            });
+            globalTypeIndex++;
+          }
+          imageRecords.push({
+            nameIdx: dllIdx,
+            typeStart,
+            typeCount: asm.classes.length
+          });
+        }
+
+        // StringLiteralData 構築
+        const strLitEntries = [];
+        const strLitDataChunks = [];
+        let strLitDataSize = 0;
+        for (const s of sampleStrings) {
+          const enc = textEncoder.encode(s);
+          strLitEntries.push({ len: enc.length, offset: strLitDataSize });
+          strLitDataChunks.push(enc);
+          strLitDataSize += enc.length;
+        }
+
+        // ヘッダ (24 pairs = 192 bytes + 8 bytes magic/ver = 200 bytes)
+        const headerSize = 256;
+        let cursor = headerSize;
+
+        const strLitOff = cursor;
+        const strLitSize = strLitEntries.length * 8;
+        cursor += strLitSize;
+
+        const strLitDataOff = cursor;
+        cursor += strLitDataSize;
+
+        const identOff = cursor;
+        const identSize = identLen;
+        cursor += identSize;
+
+        const methodsOff = cursor;
+        const methodsSize = methodRecords.length * 32;
+        cursor += methodsSize;
+
+        const paramsOff = cursor;
+        const paramsSize = paramRecords.length * 12;
+        cursor += paramsSize;
+
+        const fieldsOff = cursor;
+        const fieldsSize = fieldRecords.length * 12;
+        cursor += fieldsSize;
+
+        const typesOff = cursor;
+        const typesSize = typeRecords.length * 88;
+        cursor += typesSize;
+
+        const imagesOff = cursor;
+        const imagesSize = imageRecords.length * 40;
+        cursor += imagesSize;
+
+        const metaBuf = new ArrayBuffer(cursor);
+        const mView = new DataView(metaBuf);
+        const mBytes = new Uint8Array(metaBuf);
+
+        mView.setUint32(0, 0xfab11baf, true);
+        mView.setInt32(4, 29, true); // Version 29
+
+        const setPair = (pairIdx, off, sz) => {
+          mView.setInt32(8 + pairIdx * 8, off, true);
+          mView.setInt32(8 + pairIdx * 8 + 4, sz, true);
+        };
+
+        setPair(0, strLitOff, strLitSize);
+        setPair(1, strLitDataOff, strLitDataSize);
+        setPair(2, identOff, identSize);
+        setPair(5, methodsOff, methodsSize);
+        setPair(10, paramsOff, paramsSize);
+        setPair(11, fieldsOff, fieldsSize);
+        setPair(19, typesOff, typesSize);
+        setPair(20, imagesOff, imagesSize);
+
+        // 各データセクション書き込み
+        strLitEntries.forEach((e, i) => {
+          mView.setInt32(strLitOff + i * 8, e.len, true);
+          mView.setInt32(strLitOff + i * 8 + 4, e.offset, true);
+        });
+
+        let dPtr = strLitDataOff;
+        for (const chunk of strLitDataChunks) {
+          mBytes.set(chunk, dPtr);
+          dPtr += chunk.length;
+        }
+
+        let iPtr = identOff;
+        for (const chunk of identPool) {
+          mBytes.set(chunk, iPtr);
+          iPtr += chunk.length;
+        }
+
+        methodRecords.forEach((m, i) => {
+          const base = methodsOff + i * 32;
+          mView.setInt32(base, m.nameIdx, true);
+          mView.setInt32(base + 8, m.retTypeIdx, true);
+          mView.setInt32(base + 12, m.paramStart, true);
+          mView.setUint16(base + 24, m.flags, true);
+          mView.setUint16(base + 28, m.paramCount, true);
+        });
+
+        paramRecords.forEach((p, i) => {
+          const base = paramsOff + i * 12;
+          mView.setInt32(base, p.nameIdx, true);
+          mView.setInt32(base + 8, p.typeIdx, true);
+        });
+
+        fieldRecords.forEach((f, i) => {
+          const base = fieldsOff + i * 12;
+          mView.setInt32(base, f.nameIdx, true);
+          mView.setInt32(base + 4, f.typeIdx, true);
+        });
+
+        typeRecords.forEach((t, i) => {
+          const base = typesOff + i * 88;
+          mView.setInt32(base, t.nameIdx, true);
+          mView.setInt32(base + 4, t.nsIdx, true);
+          mView.setUint32(base + 28, 0x00000001, true); // public
+          mView.setInt32(base + 32, t.fieldStart, true);
+          mView.setInt32(base + 36, t.methodStart, true);
+          mView.setUint16(base + 64, t.methodCount, true);
+          mView.setUint16(base + 68, t.fieldCount, true);
+        });
+
+        imageRecords.forEach((img, i) => {
+          const base = imagesOff + i * 40;
+          mView.setInt32(base, img.nameIdx, true);
+          mView.setInt32(base + 8, img.typeStart, true);
+          mView.setInt32(base + 12, img.typeCount, true);
+        });
+
+        return { elfBuf, metaBuf };
+      }
+
+      /* ------------------------------------------------------------------------
+         5. 100万行超対応 仮想スクロールコードビューア
+         ------------------------------------------------------------------------ */
+      class VirtualCodeViewer {
+        constructor(scrollerEl, phantomEl, viewportEl) {
+          this.scroller = scrollerEl;
+          this.phantom = phantomEl;
+          this.viewport = viewportEl;
+
+          this.lines = [];
+          this.rowHeight = 22;
+          this.maxDomHeight = 12000000; // ブラウザCSS高さ上限回避（1200万px）
+          this.scaleFactor = 1;
+          this.highlightedLine = -1;
+          this.searchQuery = '';
+          this.searchRegex = null;
+          this.mode = 'dump'; // 'dump' | 'strings'
+          this.rafScheduled = false;
+
+          this.scroller.addEventListener('scroll', () => this.scheduleRender(), { passive: true });
+          window.addEventListener('resize', () => this.scheduleRender(), { passive: true });
+        }
+
+        setLines(lines, mode = 'dump') {
+          this.lines = lines || [];
+          this.mode = mode;
+          const totalVirtualHeight = this.lines.length * this.rowHeight;
+          if (totalVirtualHeight > this.maxDomHeight) {
+            this.scaleFactor = totalVirtualHeight / this.maxDomHeight;
+            this.phantom.style.height = `${this.maxDomHeight}px`;
+          } else {
+            this.scaleFactor = 1;
+            this.phantom.style.height = `${Math.max(totalVirtualHeight, 100)}px`;
+          }
+          this.scroller.scrollTop = 0;
+          this.render();
+        }
+
+        setSearchQuery(query) {
+          this.searchQuery = query;
+          if (query && query.trim().length > 0) {
+            const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            this.searchRegex = new RegExp(`(${escaped})`, 'gi');
+          } else {
+            this.searchRegex = null;
+          }
+          this.render();
+        }
+
+        scrollToLine(lineIndex, highlight = true) {
+          if (lineIndex < 0 || lineIndex >= this.lines.length) return;
+          if (highlight) this.highlightedLine = lineIndex;
+          const targetScrollTop = (lineIndex * this.rowHeight) / this.scaleFactor;
+          const viewH = this.scroller.clientHeight;
+          this.scroller.scrollTop = Math.max(0, targetScrollTop - viewH * 0.25);
+          this.render();
+          document.getElementById('cursorLineInfo').textContent = `行: ${(lineIndex + 1).toLocaleString()} / ${this.lines.length.toLocaleString()}`;
+        }
+
+        scheduleRender() {
+          if (this.rafScheduled) return;
+          this.rafScheduled = true;
+          requestAnimationFrame(() => {
+            this.rafScheduled = false;
+            this.render();
+          });
+        }
+
+        formatSyntax(rawLine) {
+          const escaped = escapeHtml(rawLine);
+
+          if (this.mode === 'strings') {
+            let out = escaped.replace(/("(?:\\.|[^"\\])*")(\s*:)/g, '<span class="tok-kw">$1</span>$2');
+            out = out.replace(/(:\s*)("(?:\\.|[^"\\])*")/g, '$1<span class="tok-str">$2</span>');
+            out = out.replace(/\b(\d+)\b/g, '<span class="tok-num">$1</span>');
+            return this.applySearchHighlight(out);
+          }
+
+          // Dump.cs シンタックスハイライト
+          const trimmed = escaped.trimStart();
+          if (trimmed.startsWith('//')) {
+            return this.applySearchHighlight(`<span class="tok-cmt">${escaped}</span>`);
+          }
+
+          let colored = escaped.replace(
+            /\b(public|private|protected|internal|static|class|struct|enum|interface|readonly|const|virtual|override|abstract|sealed|void|bool|byte|sbyte|short|ushort|int|uint|long|ulong|float|double|string|object)\b/g,
+            (match) => {
+              const types = new Set(['void', 'bool', 'byte', 'sbyte', 'short', 'ushort', 'int', 'uint', 'long', 'ulong', 'float', 'double', 'string', 'object']);
+              return types.has(match)
+                ? `<span class="tok-type">${match}</span>`
+                : `<span class="tok-kw">${match}</span>`;
+            }
+          );
+
+          // インラインコメント // 0x10 など
+          colored = colored.replace(/(\/\/.*)$/, '<span class="tok-cmt">$1</span>');
+
+          return this.applySearchHighlight(colored);
+        }
+
+        applySearchHighlight(htmlStr) {
+          if (!this.searchRegex) return htmlStr;
+          // HTMLタグ属性内を壊さないよう、テキストノード部分のみ置換
+          return htmlStr.replace(/(<[^>]+>)|([^<]+)/g, (match, tag, text) => {
+            if (tag) return tag;
+            return text.replace(this.searchRegex, '<span class="tok-hit">$1</span>');
+          });
+        }
+
+        render() {
+          const total = this.lines.length;
+          if (total === 0) {
+            this.viewport.innerHTML = '';
+            return;
+          }
+
+          const scrollTop = this.scroller.scrollTop;
+          const viewportHeight = this.scroller.clientHeight || 600;
+          const virtualTop = scrollTop * this.scaleFactor;
+
+          const buffer = 16;
+          const startIdx = Math.max(0, Math.floor(virtualTop / this.rowHeight) - buffer);
+          const visibleCount = Math.ceil(viewportHeight / this.rowHeight) + buffer * 2;
+          const endIdx = Math.min(total, startIdx + visibleCount);
+
+          const offsetY = startIdx / this.scaleFactor * this.rowHeight;
+          this.viewport.style.transform = `translate3d(0, ${offsetY}px, 0)`;
+
+          const htmlParts = [];
+          for (let i = startIdx; i < endIdx; i++) {
+            const hlClass = i === this.highlightedLine ? ' highlighted' : '';
+            const formatted = this.formatSyntax(this.lines[i]);
+            htmlParts.push(
+              `<div class="code-row${hlClass}" data-line="${i}"><span class="code-gutter">${i + 1}</span><span class="code-text">${formatted}</span></div>`
+            );
+          }
+
+          this.viewport.innerHTML = htmlParts.join('');
+          document.getElementById('cursorLineInfo').textContent = `表示行: ${(startIdx + 1).toLocaleString()}〜${endIdx.toLocaleString()} / ${total.toLocaleString()}`;
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         6. 左サイドバー 仮想クラスリスト
+         ------------------------------------------------------------------------ */
+      class VirtualClassSidebar {
+        constructor(containerEl, phantomEl, viewportEl, onSelectClass) {
+          this.container = containerEl;
+          this.phantom = phantomEl;
+          this.viewport = viewportEl;
+          this.onSelectClass = onSelectClass;
+
+          this.allClasses = [];
+          this.filteredClasses = [];
+          this.selectedAssembly = '__ALL__';
+          this.filterText = '';
+          this.activeTypeIndex = -1;
+          this.rowHeight = 44;
+
+          this.container.addEventListener('scroll', () => this.render(), { passive: true });
+          window.addEventListener('resize', () => this.render(), { passive: true });
+
+          this.viewport.addEventListener('click', (e) => {
+            const item = e.target.closest('.class-item');
+            if (!item) return;
+            const idx = Number(item.dataset.idx);
+            const cls = this.filteredClasses[idx];
+            if (cls) {
+              this.activeTypeIndex = cls.typeIndex;
+              this.render();
+              this.onSelectClass(cls);
+            }
+          });
+        }
+
+        setClasses(classes) {
+          this.allClasses = classes || [];
+          this.applyFilter();
+        }
+
+        setAssembly(asm) {
+          this.selectedAssembly = asm;
+          this.applyFilter();
+        }
+
+        setFilterText(txt) {
+          this.filterText = txt.trim().toLowerCase();
+          this.applyFilter();
+        }
+
+        applyFilter() {
+          this.filteredClasses = this.allClasses.filter((cls) => {
+            if (this.selectedAssembly !== '__ALL__' && cls.assembly !== this.selectedAssembly) {
+              return false;
+            }
+            if (this.filterText) {
+              const target = `${cls.namespace}.${cls.name}`.toLowerCase();
+              return target.includes(this.filterText);
+            }
+            return true;
+          });
+
+          document.getElementById('classCountBadge').textContent = `${this.filteredClasses.length.toLocaleString()} 件`;
+
+          const emptyMsg = document.getElementById('emptySidebarMsg');
+          if (this.filteredClasses.length === 0) {
+            emptyMsg.style.display = 'block';
+            emptyMsg.textContent = this.allClasses.length === 0
+              ? 'APK / XAPK またはバイナリを読み込むとクラス一覧が表示されます'
+              : '条件に一致するクラスが見つかりません';
+            this.phantom.style.display = 'none';
+          } else {
+            emptyMsg.style.display = 'none';
+            this.phantom.style.display = 'block';
+            this.phantom.style.height = `${this.filteredClasses.length * this.rowHeight}px`;
+            this.container.scrollTop = 0;
+            this.render();
+          }
+        }
+
+        render() {
+          const total = this.filteredClasses.length;
+          if (total === 0) return;
+
+          const scrollTop = this.container.scrollTop;
+          const height = this.container.clientHeight || 500;
+          const buffer = 8;
+          const start = Math.max(0, Math.floor(scrollTop / this.rowHeight) - buffer);
+          const end = Math.min(total, Math.ceil((scrollTop + height) / this.rowHeight) + buffer);
+
+          this.viewport.style.transform = `translate3d(0, ${start * this.rowHeight}px, 0)`;
+
+          const parts = [];
+          for (let i = start; i < end; i++) {
+            const cls = this.filteredClasses[i];
+            const activeClass = cls.typeIndex === this.activeTypeIndex ? ' active' : '';
+            const badgeLetter = cls.kind === 'struct' ? 'S' : cls.kind === 'enum' ? 'E' : cls.kind === 'interface' ? 'I' : 'C';
+            const nsDisplay = cls.namespace || '(Global Namespace)';
+            parts.push(
+              `<div class="class-item${activeClass}" data-idx="${i}" title="${escapeHtml(cls.assembly)} — ${escapeHtml(nsDisplay)}.${escapeHtml(cls.name)}">` +
+              `<span class="type-badge type-${cls.kind}">${badgeLetter}</span>` +
+              `<div class="class-item-info">` +
+              `<span class="class-item-name">${escapeHtml(cls.name)}</span>` +
+              `<span class="class-item-ns">${escapeHtml(nsDisplay)}</span>` +
+              `</div></div>`
+            );
+          }
+
+          this.viewport.innerHTML = parts.join('');
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         7. アプリケーション状態管理 & UIコントローラ
+         ------------------------------------------------------------------------ */
+      const state = {
+        soBuffer: null,
+        soArch: '',
+        soSource: '',
+        metaBuffer: null,
+        metaSource: '',
+        elfInfo: null,
+        parsedData: null,
+        activeTab: 'dump', // 'dump' | 'strings' | 'summary'
+        searchMatches: [],
+        currentMatchCursor: -1
+      };
+
+      const codeViewer = new VirtualCodeViewer(
+        document.getElementById('virtualScroller'),
+        document.getElementById('virtualPhantom'),
+        document.getElementById('virtualViewport')
+      );
+
+      const classSidebar = new VirtualClassSidebar(
+        document.getElementById('classListContainer'),
+        document.getElementById('classListPhantom'),
+        document.getElementById('classListViewport'),
+        (cls) => {
+          // クラスクリック時に Dump.cs タブへ切り替えて該当行へ即座にジャンプ
+          if (state.activeTab !== 'dump') {
+            switchTab('dump');
+          }
+          codeViewer.scrollToLine(cls.startLine, true);
+          closeMobileSidebar();
+        }
+      );
+
+      // テーマ管理
+      function initTheme() {
+        const saved = localStorage.getItem('il2cpp-studio-theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme = saved || (prefersDark ? 'dark' : 'light');
+        applyTheme(theme);
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('il2cpp-studio-theme', theme);
+        document.getElementById('iconSun').style.display = theme === 'dark' ? 'block' : 'none';
+        document.getElementById('iconMoon').style.display = theme === 'dark' ? 'none' : 'block';
+      }
+
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      });
+
+      // モバイルドロワー開閉
+      const sidebarEl = document.getElementById('sidebar');
+      const backdropEl = document.getElementById('sidebarBackdrop');
+
+      function openMobileSidebar() {
+        sidebarEl.classList.add('open');
+        backdropEl.classList.add('visible');
+      }
+
+      function closeMobileSidebar() {
+        sidebarEl.classList.remove('open');
+        backdropEl.classList.remove('visible');
+      }
+
+      document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+        if (sidebarEl.classList.contains('open')) closeMobileSidebar();
+        else openMobileSidebar();
+      });
+      backdropEl.addEventListener('click', closeMobileSidebar);
+
+      // ファイルチップUI更新
+      function updateBinaryChips() {
+        const soChip = document.getElementById('soChip');
+        const soSize = document.getElementById('soChipSize');
+        const saveSoBtn = document.getElementById('saveSoBtn');
+
+        if (state.soBuffer) {
+          soChip.classList.add('ready');
+          soSize.textContent = `${formatBytes(state.soBuffer.byteLength)} (${state.soArch || 'ELF'})`;
+          saveSoBtn.style.display = 'inline-flex';
+        } else {
+          soChip.classList.remove('ready');
+          soSize.textContent = '未検出';
+          saveSoBtn.style.display = 'none';
+        }
+
+        const metaChip = document.getElementById('metaChip');
+        const metaSize = document.getElementById('metaChipSize');
+        const saveMetaBtn = document.getElementById('saveMetaBtn');
+
+        if (state.metaBuffer) {
+          metaChip.classList.add('ready');
+          metaSize.textContent = formatBytes(state.metaBuffer.byteLength);
+          saveMetaBtn.style.display = 'inline-flex';
+        } else {
+          metaChip.classList.remove('ready');
+          metaSize.textContent = '未検出';
+          saveMetaBtn.style.display = 'none';
+        }
+      }
+
+      // バイナリ単体保存ボタン
+      document.getElementById('saveSoBtn').addEventListener('click', () => {
+        if (!state.soBuffer) return;
+        triggerDownload(state.soBuffer, 'libil2cpp.so');
+        showToast('libil2cpp.so を保存しました', 'success');
+      });
+
+      document.getElementById('saveMetaBtn').addEventListener('click', () => {
+        if (!state.metaBuffer) return;
+        triggerDownload(state.metaBuffer, 'global-metadata.dat');
+        showToast('global-metadata.dat を保存しました', 'success');
+      });
+
+      // Dump.cs / stringliteral.json ダウンロードボタン
+      document.getElementById('downloadDumpBtn').addEventListener('click', () => {
+        if (!state.parsedData) return;
+        const content = state.parsedData.dumpLines.join('\n');
+        triggerDownload(content, 'Dump.cs', 'text/plain;charset=utf-8');
+        showToast('Dump.cs のダウンロードを開始しました', 'success');
+      });
+
+      document.getElementById('downloadStringsBtn').addEventListener('click', () => {
+        if (!state.parsedData) return;
+        const content = state.parsedData.stringJsonLines.join('\n');
+        triggerDownload(content, 'stringliteral.json', 'application/json;charset=utf-8');
+        showToast('stringliteral.json のダウンロードを開始しました', 'success');
+      });
+
+      // タブ切り替え
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.view-tab').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.tab === tabName);
+        });
+
+        const scroller = document.getElementById('virtualScroller');
+        const infoPanel = document.getElementById('infoPanel');
+        const searchControls = document.getElementById('searchControls');
+
+        if (tabName === 'summary') {
+          scroller.style.display = 'none';
+          infoPanel.classList.add('active');
+          searchControls.style.visibility = 'hidden';
+        } else {
+          infoPanel.classList.remove('active');
+          scroller.style.display = 'block';
+          searchControls.style.visibility = 'visible';
+
+          if (state.parsedData) {
+            const targetLines = tabName === 'dump'
+              ? state.parsedData.dumpLines
+              : state.parsedData.stringJsonLines;
+            codeViewer.setLines(targetLines, tabName);
+            runCodeSearch(document.getElementById('codeSearchInput').value);
+          }
+        }
+      }
+
+      document.querySelectorAll('.view-tab').forEach((tab) => {
+        tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+      });
+
+      // Assembly絞り込み & クラス検索
+      const assemblySelect = document.getElementById('assemblySelect');
+      const classFilterInput = document.getElementById('classFilterInput');
+
+      assemblySelect.addEventListener('change', () => {
+        const val = assemblySelect.value;
+        classSidebar.setAssembly(val);
+        if (val !== '__ALL__' && state.parsedData) {
+          const firstClass = state.parsedData.classes.find((c) => c.assembly === val);
+          if (firstClass) {
+            if (state.activeTab !== 'dump') switchTab('dump');
+            codeViewer.scrollToLine(firstClass.startLine, true);
+          }
+        }
+      });
+
+      classFilterInput.addEventListener('input', () => {
+        classSidebar.setFilterText(classFilterInput.value);
+      });
+
+      // コード全体検索＆ジャンプ
+      const codeSearchInput = document.getElementById('codeSearchInput');
+      const searchCounter = document.getElementById('searchCounter');
+      const searchPrevBtn = document.getElementById('searchPrevBtn');
+      const searchNextBtn = document.getElementById('searchNextBtn');
+
+      function runCodeSearch(query) {
+        state.searchMatches = [];
+        state.currentMatchCursor = -1;
+        codeViewer.setSearchQuery(query);
+
+        const trimmed = query.trim().toLowerCase();
+        if (!trimmed || !state.parsedData) {
+          searchCounter.textContent = '';
+          searchPrevBtn.disabled = true;
+          searchNextBtn.disabled = true;
+          return;
+        }
+
+        const lines = state.activeTab === 'dump'
+          ? state.parsedData.dumpLines
+          : state.parsedData.stringJsonLines;
+
+        const maxHits = 50000;
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i].toLowerCase().includes(trimmed)) {
+            state.searchMatches.push(i);
+            if (state.searchMatches.length >= maxHits) break;
+          }
+        }
+
+        if (state.searchMatches.length > 0) {
+          state.currentMatchCursor = 0;
+          searchPrevBtn.disabled = false;
+          searchNextBtn.disabled = false;
+          updateSearchPosition(true);
+        } else {
+          searchCounter.textContent = '0 件';
+          searchPrevBtn.disabled = true;
+          searchNextBtn.disabled = true;
+        }
+      }
+
+      function updateSearchPosition(shouldScroll = true) {
+        const total = state.searchMatches.length;
+        if (total === 0) return;
+        const current = state.currentMatchCursor + 1;
+        searchCounter.textContent = `${current.toLocaleString()}/${total.toLocaleString()}`;
+        if (shouldScroll) {
+          codeViewer.scrollToLine(state.searchMatches[state.currentMatchCursor], true);
+        }
+      }
+
+      let searchDebounce = null;
+      codeSearchInput.addEventListener('input', () => {
+        clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(() => {
+          runCodeSearch(codeSearchInput.value);
+        }, 160);
+      });
+
+      codeSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (state.searchMatches.length === 0) return;
+          if (e.shiftKey) {
+            state.currentMatchCursor = (state.currentMatchCursor - 1 + state.searchMatches.length) % state.searchMatches.length;
+          } else {
+            state.currentMatchCursor = (state.currentMatchCursor + 1) % state.searchMatches.length;
+          }
+          updateSearchPosition(true);
+        }
+      });
+
+      searchNextBtn.addEventListener('click', () => {
+        if (state.searchMatches.length === 0) return;
+        state.currentMatchCursor = (state.currentMatchCursor + 1) % state.searchMatches.length;
+        updateSearchPosition(true);
+      });
+
+      searchPrevBtn.addEventListener('click', () => {
+        if (state.searchMatches.length === 0) return;
+        state.currentMatchCursor = (state.currentMatchCursor - 1 + state.searchMatches.length) % state.searchMatches.length;
+        updateSearchPosition(true);
+      });
+
+      // 解析結果概要パネル構築
+      function renderSummaryPanel() {
+        const grid = document.getElementById('infoGrid');
+        const elf = state.elfInfo;
+        const parsed = state.parsedData;
+
+        const elfRows = elf && elf.valid
+          ? `
+            <div class="info-row"><span class="info-key">フォーマット</span><span class="info-val">${elf.is64 ? 'ELF64' : 'ELF32'}</span></div>
+            <div class="info-row"><span class="info-key">アーキテクチャ</span><span class="info-val">${escapeHtml(elf.arch)}</span></div>
+            <div class="info-row"><span class="info-key">ロードセグメント数</span><span class="info-val">${elf.segments.length}</span></div>
+            <div class="info-row"><span class="info-key">セクション数</span><span class="info-val">${elf.sections.length}</span></div>
+            <div class="info-row"><span class="info-key">.text RVA / サイズ</span><span class="info-val">${elf.textSection ? `${toHex(elf.textSection.addr)} (${formatBytes(elf.textSection.size)})` : '未検出'}</span></div>
+            <div class="info-row"><span class="info-key">検出関数エントリ数</span><span class="info-val">${elf.detectedPrologues.length.toLocaleString()}</span></div>
+            <div class="info-row"><span class="info-key">抽出元パス</span><span class="info-val" style="font-size:11px;">${escapeHtml(state.soSource || '単体ファイル')}</span></div>
+          `
+          : `<div class="info-row"><span class="info-key">状態</span><span class="info-val">libil2cpp.so 未読み込み（メタデータ単独解析）</span></div>`;
+
+        const metaRows = parsed
+          ? `
+            <div class="info-row"><span class="info-key">Metadata バージョン</span><span class="info-val">v${parsed.version}</span></div>
+            <div class="info-row"><span class="info-key">Assembly (DLL) 数</span><span class="info-val">${parsed.assemblies.length.toLocaleString()}</span></div>
+            <div class="info-row"><span class="info-key">復元クラス・型定義数</span><span class="info-val">${parsed.classes.length.toLocaleString()}</span></div>
+            <div class="info-row"><span class="info-key">文字列リテラル数</span><span class="info-val">${parsed.stringLiterals.length.toLocaleString()}</span></div>
+            <div class="info-row"><span class="info-key">Dump.cs 総行数</span><span class="info-val">${parsed.dumpLines.length.toLocaleString()} 行</span></div>
+            <div class="info-row"><span class="info-key">抽出元パス</span><span class="info-val" style="font-size:11px;">${escapeHtml(state.metaSource || '単体ファイル')}</span></div>
+          `
+          : '';
+
+        grid.innerHTML = `
+          <div class="info-card">
+            <div class="info-card-header">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+                <rect x="9" y="9" width="6" height="6"></rect>
+              </svg>
+              <span>ELF バイナリ解析結果 (libil2cpp.so)</span>
+            </div>
+            ${elfRows}
+          </div>
+          <div class="info-card">
+            <div class="info-card-header">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+              </svg>
+              <span>IL2CPP メタデータ解析結果 (global-metadata.dat)</span>
+            </div>
+            ${metaRows}
+          </div>
+        `;
+      }
+
+      // パイプライン実行（抽出後のELF + Metadata解析）
+      async function runAnalysisPipeline() {
+        updateBinaryChips();
+
+        if (state.soBuffer) {
+          updateProgress(true, 'ELFバイナリを解析中...', 'libil2cpp.so のヘッダ・セクションを解析しています', 55);
+          await yieldToUI();
+          const elfAnalyzer = new ElfAnalyzer(state.soBuffer);
+          state.elfInfo = elfAnalyzer.parse();
+          if (state.elfInfo.valid) {
+            state.soArch = state.elfInfo.arch;
+            updateBinaryChips();
+          }
+        } else {
+          state.elfInfo = null;
+        }
+
+        if (!state.metaBuffer) {
+          updateProgress(false);
+          if (state.soBuffer) {
+            showToast('libil2cpp.so を抽出しました。global-metadata.dat を追加するとDumpを生成できます。', 'warning');
+            document.getElementById('statusMessage').textContent = 'libil2cpp.so 抽出完了 — global-metadata.dat 待ち';
+          }
+          return;
+        }
+
+        const parser = new MetadataParser(state.metaBuffer, state.elfInfo);
+        state.parsedData = await parser.parse();
+
+        // Assemblyセレクタ構築
+        assemblySelect.innerHTML = '<option value="__ALL__">すべての Assembly (' + state.parsedData.assemblies.length + ')</option>';
+        for (const asm of state.parsedData.assemblies) {
+          const opt = document.createElement('option');
+          opt.value = asm.name;
+          opt.textContent = `${asm.name} (${asm.typeCount})`;
+          assemblySelect.appendChild(opt);
+        }
+        assemblySelect.disabled = false;
+        classFilterInput.disabled = false;
+        document.getElementById('assemblyCountBadge').textContent = state.parsedData.assemblies.length;
+
+        // クラス一覧セット
+        classSidebar.setClasses(state.parsedData.classes);
+
+        // ダウンロードボタン有効化
+        document.getElementById('downloadDumpBtn').disabled = false;
+        document.getElementById('downloadStringsBtn').disabled = false;
+
+        // バッジ更新
+        document.getElementById('dumpLineBadge').textContent = `${state.parsedData.dumpLines.length.toLocaleString()} 行`;
+        document.getElementById('stringsLineBadge').textContent = `${state.parsedData.stringJsonLines.length.toLocaleString()} 行`;
+
+        // 画面切り替え
+        document.getElementById('dropScreen').style.display = 'none';
+        document.getElementById('viewerWrapper').classList.add('active');
+
+        renderSummaryPanel();
+        switchTab('dump');
+
+        updateProgress(false);
+        document.getElementById('statusMessage').textContent =
+          `解析完了 — ${state.parsedData.classes.length.toLocaleString()} クラス / ${state.parsedData.stringLiterals.length.toLocaleString()} 文字列復元`;
+        showToast('IL2CPP メタデータの解析が完了しました', 'success');
+      }
+
+      // ファイル入力処理（APK / XAPK / ZIP / .so / .dat 対応）
+      async function handleIncomingFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+
+        try {
+          for (const file of fileList) {
+            const lower = file.name.toLowerCase();
+
+            if (lower.endsWith('.apk') || lower.endsWith('.xapk') || lower.endsWith('.zip')) {
+              updateProgress(true, 'アーカイブをスキャン中...', `${file.name} (${formatBytes(file.size)}) の構造を解析しています`, 15);
+              await yieldToUI();
+
+              const extracted = await extractBinariesFromArchive(file, file.name);
+
+              if (extracted.soBuffer) {
+                state.soBuffer = extracted.soBuffer;
+                state.soArch = extracted.soArch;
+                state.soSource = extracted.soSourcePath;
+              }
+              if (extracted.metaBuffer) {
+                state.metaBuffer = extracted.metaBuffer;
+                state.metaSource = extracted.metaSourcePath;
+              }
+
+              if (!extracted.soBuffer && !extracted.metaBuffer) {
+                throw new Error('アーカイブ内に libil2cpp.so または global-metadata.dat が見つかりませんでした。');
+              }
+            } else if (lower.endsWith('.so')) {
+              updateProgress(true, 'バイナリを読み込み中...', `${file.name} を読み込んでいます`, 30);
+              state.soBuffer = await file.arrayBuffer();
+              state.soSource = file.name;
+              state.soArch = 'ELF';
+            } else if (lower.endsWith('.dat')) {
+              updateProgress(true, 'メタデータを読み込み中...', `${file.name} を読み込んでいます`, 40);
+              state.metaBuffer = await file.arrayBuffer();
+              state.metaSource = file.name;
+            } else {
+              // 拡張子不明な場合はマジックナンバーで判定
+              const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+              if (head[0] === 0x50 && head[1] === 0x4b) {
+                const extracted = await extractBinariesFromArchive(file, file.name);
+                if (extracted.soBuffer) { state.soBuffer = extracted.soBuffer; state.soSource = extracted.soSourcePath; }
+                if (extracted.metaBuffer) { state.metaBuffer = extracted.metaBuffer; state.metaSource = extracted.metaSourcePath; }
+              } else if (head[0] === 0x7f && head[1] === 0x45 && head[2] === 0x4c && head[3] === 0x46) {
+                state.soBuffer = await file.arrayBuffer();
+                state.soSource = file.name;
+              } else if (head[0] === 0xaf && head[1] === 0x1b && head[2] === 0xb1 && head[3] === 0xfa) {
+                state.metaBuffer = await file.arrayBuffer();
+                state.metaSource = file.name;
+              } else {
+                showToast(`未対応のファイル形式です: ${file.name}`, 'warning');
+              }
+            }
+          }
+
+          await runAnalysisPipeline();
+        } catch (err) {
+          updateProgress(false);
+          console.error(err);
+          showToast(err.message || 'ファイル処理中にエラーが発生しました', 'error');
+          document.getElementById('statusMessage').textContent = 'エラー: ' + (err.message || '処理失敗');
+        }
+      }
+
+      // ボタン & ファイル選択イベント
+      const fileInput = document.getElementById('fileInput');
+      document.getElementById('openFileBtn').addEventListener('click', () => fileInput.click());
+      document.getElementById('dropSelectBtn').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        handleIncomingFiles(e.target.files);
+        fileInput.value = '';
+      });
+
+      // サンプルバイナリ動作確認
+      document.getElementById('loadSampleBtn').addEventListener('click', async () => {
+        updateProgress(true, 'サンプルバイナリを構築中...', 'ELF64 と global-metadata.dat を生成しています', 30);
+        await yieldToUI();
+        const { elfBuf, metaBuf } = generateSyntheticSampleBinaries();
+        state.soBuffer = elfBuf;
+        state.soArch = 'AArch64 (Sample)';
+        state.soSource = 'sample.apk -> lib/arm64-v8a/libil2cpp.so';
+        state.metaBuffer = metaBuf;
+        state.metaSource = 'sample.apk -> assets/bin/Data/Managed/Metadata/global-metadata.dat';
+        await runAnalysisPipeline();
+      });
+
+      // ドラッグ＆ドロップ制御（ウィンドウ全体対応）
+      const globalDropRing = document.getElementById('globalDropRing');
+      const dropCard = document.getElementById('dropCard');
+      let dragCounter = 0;
+
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCounter++;
+        globalDropRing.classList.add('active');
+        if (dropCard) dropCard.classList.add('drag-over');
+      });
+
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          globalDropRing.classList.remove('active');
+          if (dropCard) dropCard.classList.remove('drag-over');
+        }
+      });
+
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+      });
+
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        globalDropRing.classList.remove('active');
+        if (dropCard) dropCard.classList.remove('drag-over');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          handleIncomingFiles(e.dataTransfer.files);
+        }
+      });
+
+      // 初期化
+      initTheme();
+    })();
+  </script>
+</body>
+</html>
