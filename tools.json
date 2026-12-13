@@ -13,19 +13,15 @@
   },
   "tools": [
     {
-      "id": "password-generator",
-      "name": "パスワード生成ツール",
-      "description": "長さや文字種を選んでパスワードを作成します。",
-      "category": "便利ツール",
-      "icon": "key",
-      "url": "./tools/password-generator.html",
-      "tags": [
-        "password",
-        "パスワード",
-        "ランダム"
-      ],
-      "date": "2026-12-13",
-      "published": false
-    }
+  id: "character-counter",
+  name: "文字数カウンター",
+  description: "文章の文字数や行数を数えます。",
+  category: "テキスト・文字列",
+  icon: "text",
+  url: "./tools/character-counter.html",
+  tags: ["文字数", "文章", "count"],
+  date: "2026-12-14",
+  published: true
+}
   ]
 }
