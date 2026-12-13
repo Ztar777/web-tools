@@ -1,0 +1,197 @@
+{
+  "categories": {
+    "便利ツール": "box",
+    "計算ツール": "calc",
+    "テキスト・文字列": "text",
+    "画像・動画": "play",
+    "SNS": "user",
+    "ゲーム": "grid",
+    "プログラミング": "code",
+    "学習": "book",
+    "金融・節約": "cart",
+    "その他": "list"
+  },
+  "tools": [
+    {
+      "id": "character-counter",
+      "name": "文字数カウンター",
+      "description": "文章の文字数や行数を数えます。",
+      "category": "テキスト・文字列",
+      "icon": "text",
+      "url": "./tools/character-counter.html",
+      "tags": [
+        "文字数",
+        "文章",
+        "count"
+      ],
+      "date": "2026-12-13",
+      "published": false
+    },
+    {
+      "id": "password-generator",
+      "name": "パスワード生成ツール",
+      "description": "長さや文字種を選んでパスワードを作成します。",
+      "category": "便利ツール",
+      "icon": "key",
+      "url": "./tools/password-generator.html",
+      "tags": [
+        "password",
+        "パスワード",
+        "ランダム"
+      ],
+      "date": "2026-12-13",
+      "published": false
+    },
+    {
+      "id": "price-comparison",
+      "name": "価格比較ツール",
+      "description": "価格と内容量から、単価を比較します。",
+      "category": "金融・節約",
+      "icon": "cart",
+      "url": "./tools/price-comparison.html",
+      "tags": [
+        "単価",
+        "買い物",
+        "比較"
+      ],
+      "date": "2026-12-12",
+      "published": false
+    },
+    {
+      "id": "pomodoro-timer",
+      "name": "ポモドーロタイマー",
+      "description": "集中時間と休憩時間を交互に計ります。",
+      "category": "便利ツール",
+      "icon": "clock",
+      "url": "./tools/pomodoro-timer.html",
+      "tags": [
+        "集中",
+        "timer",
+        "時間"
+      ],
+      "date": "2026-12-12",
+      "published": false
+    },
+    {
+      "id": "youtube-timestamp",
+      "name": "YouTube再生時間指定URL生成ツール",
+      "description": "指定した場面から再生できるリンクを作ります。",
+      "category": "SNS",
+      "icon": "play",
+      "url": "./tools/youtube-timestamp.html",
+      "tags": [
+        "YouTube",
+        "動画",
+        "リンク",
+        "時間指定"
+      ],
+      "date": "2026-12-11",
+      "published": false
+    },
+    {
+      "id": "username-generator",
+      "name": "ユーザー名生成ツール",
+      "description": "ゲームやSNSで使える名前の候補を作ります。",
+      "category": "SNS",
+      "icon": "user",
+      "url": "./tools/username-generator.html",
+      "tags": [
+        "名前",
+        "username",
+        "ニックネーム"
+      ],
+      "date": "2026-12-11",
+      "published": false
+    },
+    {
+      "id": "minecraft-coordinates",
+      "name": "マインクラフト座標計算ツール",
+      "description": "通常世界とネザーの座標を相互に変換します。",
+      "category": "ゲーム",
+      "icon": "box",
+      "url": "./tools/minecraft-coordinates.html",
+      "tags": [
+        "Minecraft",
+        "ネザー",
+        "座標"
+      ],
+      "date": "2026-12-10",
+      "published": false
+    },
+    {
+      "id": "flash-arithmetic",
+      "name": "フラッシュ暗算",
+      "description": "次々に表示される数字を足して暗算を練習します。",
+      "category": "学習",
+      "icon": "bolt",
+      "url": "./tools/flash-arithmetic.html",
+      "tags": [
+        "数字",
+        "足し算",
+        "練習"
+      ],
+      "date": "2026-12-10",
+      "published": false
+    },
+    {
+      "id": "english-vocabulary",
+      "name": "英単語学習ツール",
+      "description": "単語カードで英単語と日本語の意味を復習します。",
+      "category": "学習",
+      "icon": "book",
+      "url": "./tools/english-vocabulary.html",
+      "tags": [
+        "英語",
+        "English",
+        "単語"
+      ],
+      "date": "2026-12-09",
+      "published": false
+    },
+    {
+      "id": "discount-calculator",
+      "name": "割引計算ツール",
+      "description": "元の価格と割引率から支払額を計算します。",
+      "category": "金融・節約",
+      "icon": "percent",
+      "url": "./tools/discount-calculator.html",
+      "tags": [
+        "セール",
+        "割引率",
+        "節約"
+      ],
+      "date": "2026-12-09",
+      "published": false
+    },
+    {
+      "id": "unit-converter",
+      "name": "単位変換ツール",
+      "description": "長さ・重さなどの単位を変換します。",
+      "category": "計算ツール",
+      "icon": "ruler",
+      "url": "./tools/unit-converter.html",
+      "tags": [
+        "長さ",
+        "重さ",
+        "換算"
+      ],
+      "date": "2026-12-08",
+      "published": false
+    },
+    {
+      "id": "qr-generator",
+      "name": "QRコード生成ツール",
+      "description": "URLやテキストからQRコードを作成します。",
+      "category": "便利ツール",
+      "icon": "qr",
+      "url": "./tools/qr-generator.html",
+      "tags": [
+        "QR",
+        "二次元コード",
+        "URL"
+      ],
+      "date": "2026-12-08",
+      "published": false
+    }
+  ]
+}
