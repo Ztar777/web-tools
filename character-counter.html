@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文字カウンター | シンプルで高機能な文字数カウントツール</title>
+  <!-- インラインSVGファビコン（外部ファイル不要） -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234496d3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3Cline x1='8' y1='13' x2='16' y2='13'/%3E%3Cline x1='8' y1='17' x2='13' y2='17'/%3E%3C/svg%3E">
+  <style>
+    /* ==========================================================================
+       CSS変数・デザインシステム（ライトモード / ダークモード）
+       ========================================================================== */
+    :root {
+      /* ブランドカラー */
+      --primary: #4496d3;
+      --primary-hover: #3582bc;
+      --primary-soft: rgba(68, 150, 211, 0.10);
+      --primary-border: rgba(68, 150, 211, 0.35);
+
+      /* ステータスカラー */
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.08);
+
+      /* ライトモード配色（白と薄いグレー基調） */
+      --bg-body: #f5f7fa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef1f5;
+      --bg-hover: #e4e9f0;
+      --text-main: #1e293b;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+      --border-color: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      /* 角丸・シャドウ・トランジション */
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.05);
+      --transition-fast: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+
+      /* フォントファミリー */
+      --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --editor-font-size: 16px;
+    }
+
+    /* ダークモード配色 */
+    [data-theme="dark"] {
+      --primary-soft: rgba(68, 150, 211, 0.16);
+      --primary-border: rgba(68, 150, 211, 0.45);
+      --danger-soft: rgba(239, 68, 68, 0.14);
+
+      --bg-body: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-subtle: #263347;
+      --bg-hover: #314158;
+      --text-main: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border-color: #334155;
+      --border-strong: #475569;
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.3);
+    }
+
+    /* ==========================================================================
+       ベースリセット & 共通スタイル
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color var(--transition-normal), color var(--transition-normal);
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    svg {
+      display: block;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       ヘッダー
+       ========================================================================== */
+    .header {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      transition: background-color var(--transition-normal), border-color var(--transition-normal);
+    }
+
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0.85rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-title {
+      font-size: 1.125rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .save-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      background-color: var(--bg-subtle);
+      padding: 0.35rem 0.65rem;
+      border-radius: 999px;
+      transition: all var(--transition-fast);
+    }
+
+    .save-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--primary);
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      background-color: var(--bg-subtle);
+      border: 1px solid transparent;
+      transition: all var(--transition-fast);
+    }
+
+    .icon-btn:hover {
+      color: var(--primary);
+      background-color: var(--primary-soft);
+      border-color: var(--primary-border);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       メインレイアウト（レスポンシブ2カラム）
+       ========================================================================== */
+    .main-container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+      display: grid;
+      grid-template-columns: 1fr 390px;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    /* ==========================================================================
+       エディタパネル（左側）
+       ========================================================================== */
+    .editor-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: background-color var(--transition-normal), border-color var(--transition-normal), box-shadow var(--transition-normal);
+    }
+
+    .editor-card.drag-over {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    /* ツールバー */
+    .toolbar {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background-color: var(--bg-surface);
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      color: var(--text-main);
+      background-color: var(--bg-subtle);
+      border: 1px solid transparent;
+      transition: all var(--transition-fast);
+      white-space: nowrap;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-border);
+      transform: translateY(-1px);
+    }
+
+    .tool-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .tool-btn.primary {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .tool-btn.primary:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    .tool-btn.danger:hover:not(:disabled) {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+      border-color: rgba(220, 38, 38, 0.3);
+    }
+
+    /* 整形ドロップダウン */
+    .dropdown {
+      position: relative;
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      min-width: 210px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      padding: 0.35rem;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dropdown-menu.open {
+      display: flex;
+      animation: fadeSlideDown 0.16s ease-out;
+    }
+
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .dropdown-item {
+      width: 100%;
+      text-align: left;
+      padding: 0.5rem 0.7rem;
+      font-size: 0.8125rem;
+      border-radius: var(--radius-sm);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: background-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .dropdown-item:hover {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    /* テキストエリア */
+    .textarea-wrapper {
+      position: relative;
+      flex: 1;
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 460px;
+      padding: 1.25rem;
+      border: none;
+      outline: none;
+      resize: vertical;
+      background-color: transparent;
+      color: var(--text-main);
+      font-size: var(--editor-font-size);
+      line-height: 1.85;
+      letter-spacing: 0.01em;
+    }
+
+    .text-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* エディタ下部ステータスバー */
+    .editor-footer {
+      padding: 0.6rem 1rem;
+      border-top: 1px solid var(--border-color);
+      background-color: var(--bg-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .footer-info {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .selection-badge {
+      display: none;
+      align-items: center;
+      gap: 0.3rem;
+      color: var(--primary);
+      font-weight: 600;
+      background-color: var(--primary-soft);
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+    }
+
+    .selection-badge.active {
+      display: inline-flex;
+    }
+
+    .font-size-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .size-btn {
+      padding: 0.2rem 0.45rem;
+      font-size: 0.75rem;
+      border-radius: 4px;
+      color: var(--text-secondary);
+      transition: all var(--transition-fast);
+    }
+
+    .size-btn:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .size-btn.active {
+      background-color: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       カウント結果・統計パネル（右側）
+       ========================================================================== */
+    .stats-column {
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.15rem;
+      box-shadow: var(--shadow-sm);
+      transition: background-color var(--transition-normal), border-color var(--transition-normal), transform var(--transition-fast);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.85rem;
+    }
+
+    .card-title {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .card-title svg {
+      color: var(--primary);
+    }
+
+    /* メインカウントカード（2列） */
+    .primary-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+    }
+
+    .hero-stat {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.1rem 1rem;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+      transition: all var(--transition-fast);
+    }
+
+    .hero-stat:hover {
+      border-color: var(--primary-border);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .hero-stat.accent {
+      border-top: 3px solid var(--primary);
+    }
+
+    .hero-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 0.35rem;
+    }
+
+    .hero-value {
+      font-size: 1.85rem;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-stat.accent .hero-value {
+      color: var(--primary);
+    }
+
+    .hero-sub {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 0.3rem;
+    }
+
+    /* 目標文字数プログレス */
+    .target-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .target-input-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .target-input {
+      width: 100%;
+      padding: 0.45rem 2.2rem 0.45rem 0.7rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color var(--transition-fast), background-color var(--transition-fast);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .target-input:focus {
+      border-color: var(--primary);
+      background-color: var(--bg-surface);
+    }
+
+    .target-unit {
+      position: absolute;
+      right: 0.65rem;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .chip {
+      padding: 0.22rem 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 500;
+      border-radius: 999px;
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all var(--transition-fast);
+    }
+
+    .chip:hover {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .chip.active {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background-color: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 0.5rem;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--primary);
+      border-radius: 999px;
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    .progress-fill.complete {
+      background-color: var(--success);
+    }
+
+    .progress-fill.over {
+      background-color: var(--danger);
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-meta .over-text {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    /* 詳細メトリクスグリッド */
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.65rem;
+    }
+
+    .metric-item {
+      padding: 0.65rem 0.75rem;
+      background-color: var(--bg-subtle);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      transition: background-color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .metric-item:hover {
+      background-color: var(--bg-hover);
+      transform: translateY(-1px);
+    }
+
+    .metric-label {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .metric-val {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 文字種別内訳リスト */
+    .breakdown-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .breakdown-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px dashed var(--border-color);
+    }
+
+    .breakdown-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .breakdown-name {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text-secondary);
+    }
+
+    .breakdown-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background-color: var(--primary);
+    }
+
+    .breakdown-count {
+      font-weight: 600;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .breakdown-pct {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-left: 0.35rem;
+      font-weight: 400;
+    }
+
+    /* ==========================================================================
+       トースト通知（alert/confirm代替）
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 0.75rem 1rem;
+      box-shadow: var(--shadow-md);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      animation: toastIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .toast-action {
+      margin-left: 0.4rem;
+      padding: 0.25rem 0.55rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--primary);
+      background-color: var(--primary-soft);
+      border-radius: 4px;
+      transition: background-color var(--transition-fast);
+    }
+
+    .toast-action:hover {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       レスポンシブ対応（タブレット・スマートフォン）
+       ========================================================================== */
+    @media (max-width: 960px) {
+      .main-container {
+        grid-template-columns: 1fr;
+        padding: 1.1rem 1rem 2.5rem;
+      }
+
+      .text-input {
+        min-height: 300px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .header-inner {
+        padding: 0.75rem 0.9rem;
+      }
+
+      .brand-title {
+        font-size: 1rem;
+      }
+
+      .save-badge span {
+        display: none;
+      }
+
+      .toolbar {
+        padding: 0.65rem 0.75rem;
+      }
+
+      .tool-btn {
+        padding: 0.45rem 0.6rem;
+        font-size: 0.78rem;
+      }
+
+      .text-input {
+        min-height: 240px;
+        padding: 1rem;
+      }
+
+      .hero-value {
+        font-size: 1.55rem;
+      }
+
+      .toast-container {
+        left: 1rem;
+        right: 1rem;
+        bottom: 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- ヘッダー -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+        </div>
+        <h1 class="brand-title">文字カウンター</h1>
+      </div>
+
+      <div class="header-actions">
+        <div class="save-badge" id="saveStatus" title="入力内容はブラウザに自動保存されます">
+          <i class="save-dot"></i>
+          <span>自動保存有効</span>
+        </div>
+
+        <button type="button" class="icon-btn" id="themeToggle" aria-label="ライト・ダークモード切り替え" title="テーマ切り替え">
+          <!-- 太陽アイコン（ダークモード時に表示） -->
+          <svg id="iconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <!-- 月アイコン（ライトモード時に表示） -->
+          <svg id="iconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインエリア -->
+  <main class="main-container">
+    <!-- 左カラム：テキスト入力エディタ -->
+    <section class="editor-card" id="editorCard" aria-label="テキスト入力エリア">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <button type="button" class="tool-btn primary" id="copyBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span>コピー</span>
+          </button>
+
+          <button type="button" class="tool-btn" id="undoBtn" disabled title="直前の操作を取り消す">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 14 4 9 9 4"></polyline>
+              <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
+            </svg>
+            <span>元に戻す</span>
+          </button>
+
+          <!-- テキスト整形ドロップダウン -->
+          <div class="dropdown" id="formatDropdown">
+            <button type="button" class="tool-btn" id="formatToggle" aria-expanded="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="21" y1="10" x2="7" y2="10"></line>
+                <line x1="21" y1="6" x2="3" y2="6"></line>
+                <line x1="21" y1="14" x2="3" y2="14"></line>
+                <line x1="21" y1="18" x2="7" y2="18"></line>
+              </svg>
+              <span>テキスト整形</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div class="dropdown-menu" id="formatMenu">
+              <button type="button" class="dropdown-item" data-format="trimLines">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="4 7 4 4 20 4 20 7"></polyline>
+                  <line x1="9" y1="20" x2="15" y2="20"></line>
+                  <line x1="12" y1="4" x2="12" y2="20"></line>
+                </svg>
+                <span>各行の前後の空白を削除</span>
+              </button>
+              <button type="button" class="dropdown-item" data-format="removeEmptyLines">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="3" y1="6" x2="21" y2="6"></line>
+                  <line x1="3" y1="18" x2="21" y2="18"></line>
+                  <line x1="9" y1="12" x2="15" y2="12"></line>
+                </svg>
+                <span>空行をすべて削除</span>
+              </button>
+              <button type="button" class="dropdown-item" data-format="removeAllNewlines">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                  <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+                <span>改行を削除して1行に結合</span>
+              </button>
+              <button type="button" class="dropdown-item" data-format="halfWidthAlnum">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="17 1 21 5 17 9"></polyline>
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                </svg>
+                <span>全角英数字を半角に変換</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <input type="file" id="fileInput" accept=".txt,.md,.csv,.log" style="display: none;">
+          <button type="button" class="tool-btn" id="importBtn" title="テキストファイルを読み込む">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span>読込</span>
+          </button>
+
+          <button type="button" class="tool-btn" id="exportBtn" title="テキストファイルとして保存">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>保存</span>
+          </button>
+
+          <button type="button" class="tool-btn danger" id="clearBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>クリア</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="textarea-wrapper">
+        <textarea
+          id="textInput"
+          class="text-input"
+          placeholder="ここに文章を入力、またはペーストしてください...&#10;（テキストファイルのドラッグ＆ドロップにも対応しています）"
+          spellcheck="false"
+        ></textarea>
+      </div>
+
+      <div class="editor-footer">
+        <div class="footer-info">
+          <span id="cursorPos">1行目, 1文字目</span>
+          <span class="selection-badge" id="selectionBadge">選択中: <span id="selectedCount">0</span>文字</span>
+        </div>
+
+        <div class="font-size-controls" aria-label="文字サイズ変更">
+          <span style="margin-right: 4px;">文字サイズ:</span>
+          <button type="button" class="size-btn" data-size="14px">小</button>
+          <button type="button" class="size-btn active" data-size="16px">中</button>
+          <button type="button" class="size-btn" data-size="19px">大</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右カラム：カウント統計・詳細パネル -->
+    <aside class="stats-column" aria-label="カウント結果">
+      <!-- メイン数値カード -->
+      <div class="primary-metrics">
+        <div class="hero-stat accent">
+          <div class="hero-label">文字数（すべて）</div>
+          <div class="hero-value" id="totalChars">0</div>
+          <div class="hero-sub">空白・改行を含む</div>
+        </div>
+
+        <div class="hero-stat">
+          <div class="hero-label">文字数（実質）</div>
+          <div class="hero-value" id="charsNoSpace">0</div>
+          <div class="hero-sub">空白・改行を除く</div>
+        </div>
+      </div>
+
+      <!-- 目標文字数カウンター -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <circle cx="12" cy="12" r="6"></circle>
+              <circle cx="12" cy="12" r="2"></circle>
+            </svg>
+            <span>目標文字数</span>
+          </h2>
+          <span id="targetPercent" style="font-size: 0.78rem; font-weight: 700; color: var(--primary);">0%</span>
+        </div>
+
+        <div class="target-controls">
+          <div class="target-input-wrap">
+            <input type="number" id="targetInput" class="target-input" value="400" min="1" max="1000000" aria-label="目標文字数">
+            <span class="target-unit">文字</span>
+          </div>
+        </div>
+
+        <div class="preset-chips" id="presetChips">
+          <button type="button" class="chip" data-target="140">140字</button>
+          <button type="button" class="chip active" data-target="400">400字</button>
+          <button type="button" class="chip" data-target="800">800字</button>
+          <button type="button" class="chip" data-target="1000">1,000字</button>
+          <button type="button" class="chip" data-target="2000">2,000字</button>
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="progressRatio">0 / 400 文字</span>
+          <span id="progressRemaining">あと 400 文字</span>
+        </div>
+      </div>
+
+      <!-- 詳細指標グリッド -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            <span>詳細データ</span>
+          </h2>
+        </div>
+
+        <div class="detail-grid">
+          <div class="metric-item">
+            <span class="metric-label">行数</span>
+            <span class="metric-val" id="lineCount">0 行</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">段落数（空行区切り）</span>
+            <span class="metric-val" id="paragraphCount">0 段落</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">原稿用紙（400字詰め）</span>
+            <span class="metric-val" id="manuscriptPages">0 枚</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">読了目安（約500字/分）</span>
+            <span class="metric-val" id="readingTime">0 秒</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">UTF-8 バイト数</span>
+            <span class="metric-val" id="byteCount">0 B</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">英単語数</span>
+            <span class="metric-val" id="wordCount">0 語</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 文字種別内訳 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 7 4 4 20 4 20 7"></polyline>
+              <line x1="9" y1="20" x2="15" y2="20"></line>
+              <line x1="12" y1="4" x2="12" y2="20"></line>
+            </svg>
+            <span>文字種別の内訳</span>
+          </h2>
+        </div>
+
+        <div class="breakdown-list">
+          <div class="breakdown-row">
+            <span class="breakdown-name">
+              <i class="breakdown-dot" style="background-color: #4496d3;"></i>
+              <span>漢字</span>
+            </span>
+            <span class="breakdown-count"><span id="countKanji">0</span><span class="breakdown-pct" id="pctKanji">(0%)</span></span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-name">
+              <i class="breakdown-dot" style="background-color: #63b3ed;"></i>
+              <span>ひらがな</span>
+            </span>
+            <span class="breakdown-count"><span id="countHiragana">0</span><span class="breakdown-pct" id="pctHiragana">(0%)</span></span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-name">
+              <i class="breakdown-dot" style="background-color: #38b2ac;"></i>
+              <span>カタカナ</span>
+            </span>
+            <span class="breakdown-count"><span id="countKatakana">0</span><span class="breakdown-pct" id="pctKatakana">(0%)</span></span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-name">
+              <i class="breakdown-dot" style="background-color: #805ad5;"></i>
+              <span>英字（半角・全角）</span>
+            </span>
+            <span class="breakdown-count"><span id="countAlpha">0</span><span class="breakdown-pct" id="pctAlpha">(0%)</span></span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-name">
+              <i class="breakdown-dot" style="background-color: #dd6b20;"></i>
+              <span>数字（半角・全角）</span>
+            </span>
+            <span class="breakdown-count"><span id="countNumber">0</span><span class="breakdown-pct" id="pctNumber">(0%)</span></span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-name">
+              <i class="breakdown-dot" style="background-color: #94a3b8;"></i>
+              <span>記号・空白・その他</span>
+            </span>
+            <span class="breakdown-count"><span id="countOther">0</span><span class="breakdown-pct" id="pctOther">(0%)</span></span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- トースト通知エリア -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    /**
+     * 文字カウンター アプリケーションロジック
+     * 外部ライブラリ非依存のVanilla JS実装
+     */
+    (function () {
+      'use strict';
+
+      // ======================================================================
+      // DOM要素の取得
+      // ======================================================================
+      const textInput = document.getElementById('textInput');
+      const editorCard = document.getElementById('editorCard');
+      const copyBtn = document.getElementById('copyBtn');
+      const undoBtn = document.getElementById('undoBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const importBtn = document.getElementById('importBtn');
+      const exportBtn = document.getElementById('exportBtn');
+      const fileInput = document.getElementById('fileInput');
+      const formatToggle = document.getElementById('formatToggle');
+      const formatMenu = document.getElementById('formatMenu');
+      const themeToggle = document.getElementById('themeToggle');
+      const iconSun = document.getElementById('iconSun');
+      const iconMoon = document.getElementById('iconMoon');
+      const toastContainer = document.getElementById('toastContainer');
+
+      // ステータス・選択範囲
+      const cursorPosEl = document.getElementById('cursorPos');
+      const selectionBadge = document.getElementById('selectionBadge');
+      const selectedCountEl = document.getElementById('selectedCount');
+      const sizeBtns = document.querySelectorAll('.size-btn');
+
+      // 統計表示要素
+      const totalCharsEl = document.getElementById('totalChars');
+      const charsNoSpaceEl = document.getElementById('charsNoSpace');
+      const targetInput = document.getElementById('targetInput');
+      const presetChips = document.querySelectorAll('#presetChips .chip');
+      const targetPercentEl = document.getElementById('targetPercent');
+      const progressFill = document.getElementById('progressFill');
+      const progressRatioEl = document.getElementById('progressRatio');
+      const progressRemainingEl = document.getElementById('progressRemaining');
+
+      const lineCountEl = document.getElementById('lineCount');
+      const paragraphCountEl = document.getElementById('paragraphCount');
+      const manuscriptPagesEl = document.getElementById('manuscriptPages');
+      const readingTimeEl = document.getElementById('readingTime');
+      const byteCountEl = document.getElementById('byteCount');
+      const wordCountEl = document.getElementById('wordCount');
+
+      // 内訳表示要素
+      const breakdownEls = {
+        kanji: { count: document.getElementById('countKanji'), pct: document.getElementById('pctKanji') },
+        hiragana: { count: document.getElementById('countHiragana'), pct: document.getElementById('pctHiragana') },
+        katakana: { count: document.getElementById('countKatakana'), pct: document.getElementById('pctKatakana') },
+        alpha: { count: document.getElementById('countAlpha'), pct: document.getElementById('pctAlpha') },
+        number: { count: document.getElementById('countNumber'), pct: document.getElementById('pctNumber') },
+        other: { count: document.getElementById('countOther'), pct: document.getElementById('pctOther') }
+      };
+
+      // ======================================================================
+      // 状態管理 & ストレージヘルパー
+      // ======================================================================
+      const STORAGE_KEYS = {
+        TEXT: 'char_counter_text_v1',
+        THEME: 'char_counter_theme_v1',
+        TARGET: 'char_counter_target_v1',
+        FONT_SIZE: 'char_counter_fontsize_v1'
+      };
+
+      let undoStack = [];
+      const MAX_UNDO = 20;
+
+      // 書記素（人間が1文字と認識する単位）分割器
+      const segmenter = (typeof Intl !== 'undefined' && Intl.Segmenter)
+        ? new Intl.Segmenter('ja', { granularity: 'grapheme' })
+        : null;
+
+      const textEncoder = new TextEncoder();
+
+      function getGraphemes(str) {
+        if (!str) return [];
+        if (segmenter) {
+          return Array.from(segmenter.segment(str), s => s.segment);
+        }
+        return Array.from(str);
+      }
+
+      function safeStorageGet(key, fallback = null) {
+        try {
+          const val = localStorage.getItem(key);
+          return val !== null ? val : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function safeStorageSet(key, value) {
+        try {
+          localStorage.setItem(key, value);
+        } catch (e) {
+          // サンドボックス環境等での例外を無視
+        }
+      }
+
+      // ======================================================================
+      // トースト通知
+      // ======================================================================
+      function showToast(message, actionLabel = null, onAction = null) {
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        icon.setAttribute('width', '16');
+        icon.setAttribute('height', '16');
+        icon.setAttribute('viewBox', '0 0 24 24');
+        icon.setAttribute('fill', 'none');
+        icon.setAttribute('stroke', '#4496d3');
+        icon.setAttribute('stroke-width', '2.2');
+        icon.setAttribute('stroke-linecap', 'round');
+        icon.setAttribute('stroke-linejoin', 'round');
+        icon.innerHTML = '<polyline points="20 6 9 17 4 12"></polyline>';
+
+        const span = document.createElement('span');
+        span.textContent = message;
+
+        toast.appendChild(icon);
+        toast.appendChild(span);
+
+        if (actionLabel && typeof onAction === 'function') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'toast-action';
+          btn.textContent = actionLabel;
+          btn.addEventListener('click', () => {
+            onAction();
+            toast.remove();
+          });
+          toast.appendChild(btn);
+        }
+
+        toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          toast.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, actionLabel ? 4500 : 2400);
+      }
+
+      // ======================================================================
+      // テーマ切り替え（ライト・ダークモード）
+      // ======================================================================
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        if (theme === 'dark') {
+          iconSun.style.display = 'block';
+          iconMoon.style.display = 'none';
+        } else {
+          iconSun.style.display = 'none';
+          iconMoon.style.display = 'block';
+        }
+        safeStorageSet(STORAGE_KEYS.THEME, theme);
+      }
+
+      function initTheme() {
+        const saved = safeStorageGet(STORAGE_KEYS.THEME);
+        if (saved === 'dark' || saved === 'light') {
+          applyTheme(saved);
+        } else {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          applyTheme(prefersDark ? 'dark' : 'light');
+        }
+      }
+
+      themeToggle.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      });
+
+      // ======================================================================
+      // 文字カウント計算 & UI更新
+      // ======================================================================
+      function formatBytes(bytes) {
+        if (bytes < 1024) return `${bytes.toLocaleString()} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function formatReadingTime(charCount) {
+        if (charCount === 0) return '0 秒';
+        // 日本語の一般的な黙読速度（約500文字/分）で算出
+        const totalSeconds = Math.ceil((charCount / 500) * 60);
+        if (totalSeconds < 60) return `約 ${totalSeconds} 秒`;
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        return seconds > 0 ? `約 ${minutes} 分 ${seconds} 秒` : `約 ${minutes} 分`;
+      }
+
+      function updateCounts() {
+        const rawText = textInput.value;
+        const graphemes = getGraphemes(rawText);
+        const totalChars = graphemes.length;
+
+        // 空白・改行を除いた文字数
+        const noSpaceText = rawText.replace(/[\s\u3000]/g, '');
+        const charsNoSpace = getGraphemes(noSpaceText).length;
+
+        // 行数と段落数
+        const lineCount = rawText.length === 0 ? 0 : rawText.split(/\r\n|\r|\n/).length;
+        const paragraphs = rawText.trim().length === 0
+          ? 0
+          : rawText.trim().split(/\n\s*\n/).filter(p => p.trim().length > 0).length;
+
+        // 原稿用紙換算（400字詰め・切り上げ）
+        const manuscriptPages = totalChars === 0 ? 0 : Math.ceil(totalChars / 400);
+
+        // UTF-8バイト数
+        const bytes = textEncoder.encode(rawText).length;
+
+        // 英単語数
+        const englishWords = rawText.match(/[a-zA-Z0-9]+(?:['’-][a-zA-Z0-9]+)*/g);
+        const wordCount = englishWords ? englishWords.length : 0;
+
+        // 文字種別の集計
+        let kanji = 0;
+        let hiragana = 0;
+        let katakana = 0;
+        let alpha = 0;
+        let number = 0;
+        let other = 0;
+
+        const reKanji = /[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF々〆〇ヶ]/;
+        const reHiragana = /[\u3041-\u3096\u309D-\u309F]/;
+        const reKatakana = /[\u30A1-\u30FA\u30FD-\u30FF\uFF66-\uFF9Fー]/;
+        const reAlpha = /[a-zA-Zａ-ｚＡ-Ｚ]/;
+        const reNumber = /[0-9０-９]/;
+
+        for (let i = 0; i < graphemes.length; i++) {
+          const ch = graphemes[i];
+          if (reKanji.test(ch)) {
+            kanji++;
+          } else if (reHiragana.test(ch)) {
+            hiragana++;
+          } else if (reKatakana.test(ch)) {
+            katakana++;
+          } else if (reAlpha.test(ch)) {
+            alpha++;
+          } else if (reNumber.test(ch)) {
+            number++;
+          } else {
+            other++;
+          }
+        }
+
+        // DOM反映（メイン数値）
+        totalCharsEl.textContent = totalChars.toLocaleString();
+        charsNoSpaceEl.textContent = charsNoSpace.toLocaleString();
+
+        // 目標文字数プログレス更新
+        updateTargetProgress(totalChars);
+
+        // 詳細メトリクス更新
+        lineCountEl.textContent = `${lineCount.toLocaleString()} 行`;
+        paragraphCountEl.textContent = `${paragraphs.toLocaleString()} 段落`;
+        manuscriptPagesEl.textContent = `${manuscriptPages.toLocaleString()} 枚`;
+        readingTimeEl.textContent = formatReadingTime(charsNoSpace);
+        byteCountEl.textContent = formatBytes(bytes);
+        wordCountEl.textContent = `${wordCount.toLocaleString()} 語`;
+
+        // 文字種別内訳更新
+        const calcPct = (val) => totalChars === 0 ? '0%' : `${Math.round((val / totalChars) * 100)}%`;
+
+        breakdownEls.kanji.count.textContent = kanji.toLocaleString();
+        breakdownEls.kanji.pct.textContent = `(${calcPct(kanji)})`;
+
+        breakdownEls.hiragana.count.textContent = hiragana.toLocaleString();
+        breakdownEls.hiragana.pct.textContent = `(${calcPct(hiragana)})`;
+
+        breakdownEls.katakana.count.textContent = katakana.toLocaleString();
+        breakdownEls.katakana.pct.textContent = `(${calcPct(katakana)})`;
+
+        breakdownEls.alpha.count.textContent = alpha.toLocaleString();
+        breakdownEls.alpha.pct.textContent = `(${calcPct(alpha)})`;
+
+        breakdownEls.number.count.textContent = number.toLocaleString();
+        breakdownEls.number.pct.textContent = `(${calcPct(number)})`;
+
+        breakdownEls.other.count.textContent = other.toLocaleString();
+        breakdownEls.other.pct.textContent = `(${calcPct(other)})`;
+
+        // 自動保存
+        safeStorageSet(STORAGE_KEYS.TEXT, rawText);
+      }
+
+      // ======================================================================
+      // 目標文字数ゲージ管理
+      // ======================================================================
+      function updateTargetProgress(currentChars) {
+        const target = Math.max(1, parseInt(targetInput.value, 10) || 400);
+        const rawPct = (currentChars / target) * 100;
+        const clampedPct = Math.min(100, rawPct);
+
+        targetPercentEl.textContent = `${Math.floor(rawPct)}%`;
+        progressFill.style.width = `${clampedPct}%`;
+        progressRatioEl.textContent = `${currentChars.toLocaleString()} / ${target.toLocaleString()} 文字`;
+
+        progressFill.classList.remove('complete', 'over');
+        progressRemainingEl.classList.remove('over-text');
+
+        const diff = target - currentChars;
+        if (diff > 0) {
+          progressRemainingEl.textContent = `あと ${diff.toLocaleString()} 文字`;
+        } else if (diff === 0) {
+          progressFill.classList.add('complete');
+          progressRemainingEl.textContent = '目標達成（ぴったり）';
+        } else {
+          progressFill.classList.add('over');
+          progressRemainingEl.classList.add('over-text');
+          progressRemainingEl.textContent = `${Math.abs(diff).toLocaleString()} 文字超過`;
+        }
+
+        // プリセットチップのアクティブ同期
+        presetChips.forEach(chip => {
+          chip.classList.toggle('active', parseInt(chip.dataset.target, 10) === target);
+        });
+      }
+
+      targetInput.addEventListener('input', () => {
+        safeStorageSet(STORAGE_KEYS.TARGET, targetInput.value);
+        updateTargetProgress(getGraphemes(textInput.value).length);
+      });
+
+      presetChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          targetInput.value = chip.dataset.target;
+          safeStorageSet(STORAGE_KEYS.TARGET, targetInput.value);
+          updateTargetProgress(getGraphemes(textInput.value).length);
+        });
+      });
+
+      // ======================================================================
+      // カーソル位置 & テキスト選択範囲カウント
+      // ======================================================================
+      function updateCursorAndSelection() {
+        const start = textInput.selectionStart || 0;
+        const end = textInput.selectionEnd || 0;
+        const value = textInput.value;
+
+        // 選択範囲の文字数
+        if (end > start) {
+          const selectedText = value.slice(start, end);
+          const selCount = getGraphemes(selectedText).length;
+          selectedCountEl.textContent = selCount.toLocaleString();
+          selectionBadge.classList.add('active');
+        } else {
+          selectionBadge.classList.remove('active');
+        }
+
+        // カーソル位置（行・列）
+        const textBeforeCursor = value.slice(0, start);
+        const lines = textBeforeCursor.split(/\r\n|\r|\n/);
+        const currentLine = lines.length;
+        const currentCol = getGraphemes(lines[lines.length - 1]).length + 1;
+        cursorPosEl.textContent = `${currentLine.toLocaleString()}行目, ${currentCol.toLocaleString()}文字目`;
+      }
+
+      ['keyup', 'click', 'select', 'focus', 'input'].forEach(evt => {
+        textInput.addEventListener(evt, updateCursorAndSelection);
+      });
+
+      // ======================================================================
+      // 履歴（Undo）・コピー・クリア・整形アクション
+      // ======================================================================
+      function pushUndoHistory(text) {
+        if (undoStack.length > 0 && undoStack[undoStack.length - 1] === text) return;
+        undoStack.push(text);
+        if (undoStack.length > MAX_UNDO) undoStack.shift();
+        undoBtn.disabled = undoStack.length === 0;
+      }
+
+      function restoreUndo() {
+        if (undoStack.length === 0) return;
+        const prev = undoStack.pop();
+        textInput.value = prev;
+        undoBtn.disabled = undoStack.length === 0;
+        updateCounts();
+        updateCursorAndSelection();
+        showToast('直前の状態に戻しました');
+      }
+
+      undoBtn.addEventListener('click', restoreUndo);
+
+      // クリップボードコピー（フォールバック付き）
+      copyBtn.addEventListener('click', async () => {
+        const text = textInput.value;
+        if (!text) {
+          showToast('コピーするテキストがありません');
+          return;
+        }
+
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            textInput.select();
+            document.execCommand('copy');
+            window.getSelection().removeAllRanges();
+          }
+          showToast('クリップボードにコピーしました');
+        } catch (err) {
+          textInput.select();
+          document.execCommand('copy');
+          showToast('クリップボードにコピーしました');
+        }
+      });
+
+      // クリア（確認ダイアログを使わずUndo可能なトースト通知で安全に処理）
+      clearBtn.addEventListener('click', () => {
+        const currentText = textInput.value;
+        if (!currentText) return;
+
+        pushUndoHistory(currentText);
+        textInput.value = '';
+        updateCounts();
+        updateCursorAndSelection();
+        textInput.focus();
+
+        showToast('テキストをクリアしました', '元に戻す', restoreUndo);
+      });
+
+      // テキスト整形メニュー
+      formatToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = formatMenu.classList.toggle('open');
+        formatToggle.setAttribute('aria-expanded', String(isOpen));
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!formatMenu.contains(e.target) && e.target !== formatToggle) {
+          formatMenu.classList.remove('open');
+          formatToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      formatMenu.querySelectorAll('.dropdown-item').forEach(item => {
+        item.addEventListener('click', () => {
+          const type = item.dataset.format;
+          const original = textInput.value;
+          formatMenu.classList.remove('open');
+          formatToggle.setAttribute('aria-expanded', 'false');
+
+          if (!original) {
+            showToast('整形するテキストがありません');
+            return;
+          }
+
+          let formatted = original;
+          switch (type) {
+            case 'trimLines':
+              formatted = original
+                .split(/\r\n|\r|\n/)
+                .map(line => line.replace(/^[\s\u3000]+|[\s\u3000]+$/g, ''))
+                .join('\n');
+              break;
+            case 'removeEmptyLines':
+              formatted = original
+                .split(/\r\n|\r|\n/)
+                .filter(line => line.trim().length > 0)
+                .join('\n');
+              break;
+            case 'removeAllNewlines':
+              formatted = original.replace(/(\r\n|\r|\n)+/g, '');
+              break;
+            case 'halfWidthAlnum':
+              formatted = original.replace(/[Ａ-Ｚａ-ｚ０-９]/g, s =>
+                String.fromCharCode(s.charCodeAt(0) - 0xFEE0)
+              );
+              break;
+          }
+
+          if (formatted === original) {
+            showToast('変更箇所はありませんでした');
+            return;
+          }
+
+          pushUndoHistory(original);
+          textInput.value = formatted;
+          updateCounts();
+          updateCursorAndSelection();
+          showToast('テキストを整形しました', '元に戻す', restoreUndo);
+        });
+      });
+
+      // ======================================================================
+      // ファイル読み込み・ダウンロード・ドラッグ＆ドロップ
+      // ======================================================================
+      function loadTextFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          pushUndoHistory(textInput.value);
+          textInput.value = e.target.result || '';
+          updateCounts();
+          updateCursorAndSelection();
+          showToast(`「${file.name}」を読み込みました`);
+        };
+        reader.onerror = () => {
+          showToast('ファイルの読み込みに失敗しました');
+        };
+        reader.readAsText(file, 'UTF-8');
+      }
+
+      importBtn.addEventListener('click', () => fileInput.click());
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          loadTextFile(e.target.files[0]);
+          fileInput.value = '';
+        }
+      });
+
+      // ドラッグ＆ドロップ対応
+      ['dragenter', 'dragover'].forEach(evtName => {
+        editorCard.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          editorCard.classList.add('drag-over');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(evtName => {
+        editorCard.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          editorCard.classList.remove('drag-over');
+        });
+      });
+
+      editorCard.addEventListener('drop', (e) => {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length > 0) {
+          loadTextFile(files[0]);
+        }
+      });
+
+      // テキストファイル保存（.txt）
+      exportBtn.addEventListener('click', () => {
+        const text = textInput.value;
+        if (!text) {
+          showToast('保存するテキストがありません');
+          return;
+        }
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const now = new Date();
+        const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+        a.href = url;
+        a.download = `text_${stamp}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('テキストファイルをダウンロードしました');
+      });
+
+      // ======================================================================
+      // エディタ文字サイズ切り替え
+      // ======================================================================
+      function setEditorFontSize(size) {
+        document.documentElement.style.setProperty('--editor-font-size', size);
+        sizeBtns.forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.size === size);
+        });
+        safeStorageSet(STORAGE_KEYS.FONT_SIZE, size);
+      }
+
+      sizeBtns.forEach(btn => {
+        btn.addEventListener('click', () => setEditorFontSize(btn.dataset.size));
+      });
+
+      // ======================================================================
+      // 初期化処理
+      // ======================================================================
+      function init() {
+        initTheme();
+
+        const savedTarget = safeStorageGet(STORAGE_KEYS.TARGET);
+        if (savedTarget) {
+          targetInput.value = savedTarget;
+        }
+
+        const savedFontSize = safeStorageGet(STORAGE_KEYS.FONT_SIZE);
+        if (savedFontSize) {
+          setEditorFontSize(savedFontSize);
+        }
+
+        const savedText = safeStorageGet(STORAGE_KEYS.TEXT);
+        if (savedText) {
+          textInput.value = savedText;
+        }
+
+        textInput.addEventListener('input', updateCounts);
+        updateCounts();
+        updateCursorAndSelection();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
