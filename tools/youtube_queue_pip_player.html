@@ -1,0 +1,2867 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StreamQueue — YouTube プレイリスト & PiP プレイヤー</title>
+  <style>
+    /* ==========================================================================
+       1. デザインシステム & カラー変数 (ライト / ダークモード対応)
+       ========================================================================== */
+    :root {
+      --primary: #4496d3;
+      --primary-hover: #3582bc;
+      --primary-soft: rgba(68, 150, 211, 0.12);
+      --primary-border: rgba(68, 150, 211, 0.35);
+
+      --bg-body: #f5f7fa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef1f5;
+      --bg-hover: #f0f4f8;
+
+      --text-main: #1e293b;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+      --text-on-primary: #ffffff;
+
+      --border-color: #e2e8f0;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
+
+      --danger: #e11d48;
+      --danger-soft: rgba(225, 29, 72, 0.1);
+      --success: #0d9488;
+      --warning: #d97706;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --transition: 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    [data-theme="dark"] {
+      --primary: #4496d3;
+      --primary-hover: #5aa5dc;
+      --primary-soft: rgba(68, 150, 211, 0.18);
+      --primary-border: rgba(68, 150, 211, 0.4);
+
+      --bg-body: #0f141a;
+      --bg-surface: #181f27;
+      --bg-subtle: #212a35;
+      --bg-hover: #26303d;
+
+      --text-main: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --text-on-primary: #ffffff;
+
+      --border-color: #293340;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.35);
+
+      --danger: #fb7185;
+      --danger-soft: rgba(251, 113, 133, 0.15);
+      --success: #2dd4bf;
+      --warning: #fbbf24;
+    }
+
+    /* ==========================================================================
+       2. リセット & ベースレイアウト
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color var(--transition), color var(--transition);
+    }
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all var(--transition);
+      user-select: none;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    svg {
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       3. ヘッダー
+       ========================================================================== */
+    .app-header {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      transition: background-color var(--transition), border-color var(--transition);
+    }
+
+    .header-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-md);
+      background-color: var(--primary);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(68, 150, 211, 0.3);
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background-color: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chip-btn {
+      padding: 7px 12px;
+      border-radius: var(--radius-md);
+      font-size: 0.8rem;
+      font-weight: 500;
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+    }
+
+    .chip-btn:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-main);
+      border-color: var(--border-color);
+    }
+
+    .chip-btn.active {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+    }
+
+    .icon-btn:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    /* ==========================================================================
+       4. メイングリッドレイアウト
+       ========================================================================== */
+    .main-container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .left-column {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      transition: background-color var(--transition), border-color var(--transition);
+    }
+
+    /* ==========================================================================
+       5. URL入力フォーム
+       ========================================================================== */
+    .input-card {
+      padding: 16px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .input-wrapper {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .url-input {
+      width: 100%;
+      height: 42px;
+      padding: 0 36px 0 38px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-subtle);
+      font-size: 0.9rem;
+      outline: none;
+      transition: all var(--transition);
+    }
+
+    .url-input:focus {
+      background-color: var(--bg-surface);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .clear-input-btn {
+      position: absolute;
+      right: 8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      color: var(--text-muted);
+      display: none;
+    }
+
+    .clear-input-btn.visible {
+      display: inline-flex;
+    }
+
+    .clear-input-btn:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .btn-primary {
+      height: 42px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      background-color: var(--primary);
+      color: var(--text-on-primary);
+      font-size: 0.875rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      height: 42px;
+      padding: 0 14px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      font-size: 0.875rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--bg-hover);
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+
+    .input-hint {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       6. プレイヤー & コントロール
+       ========================================================================== */
+    .player-card {
+      overflow: hidden;
+    }
+
+    .viewport-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background-color: #0b0f14;
+      overflow: hidden;
+      transition: aspect-ratio 0.3s ease;
+    }
+
+    .viewport-wrapper.audio-mode {
+      aspect-ratio: 16 / 6.5;
+      min-height: 190px;
+    }
+
+    #player-stage {
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    #yt-player-mount,
+    #yt-player-mount iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    /* 音声のみモード時：バックグラウンド再生維持のためDOMは保持しつつ視覚描画を隠す */
+    .viewport-wrapper.audio-mode #yt-player-mount {
+      position: absolute;
+      width: 2px;
+      height: 2px;
+      opacity: 0.01;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* 音声のみモード専用オーバーレイ (イコライザー付き) */
+    .audio-only-overlay {
+      position: absolute;
+      inset: 0;
+      background-color: var(--bg-surface);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 14px;
+      z-index: 5;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .viewport-wrapper.audio-mode .audio-only-overlay {
+      display: flex;
+    }
+
+    .audio-visual-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      max-width: 520px;
+      width: 100%;
+    }
+
+    .audio-thumb {
+      width: 72px;
+      height: 72px;
+      border-radius: var(--radius-md);
+      object-fit: cover;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .audio-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .audio-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--primary);
+      background-color: var(--primary-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+    }
+
+    .audio-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .audio-author {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* SVG/CSS イコライザー */
+    .equalizer {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 4px;
+      height: 36px;
+      padding: 4px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-subtle);
+    }
+
+    .eq-bar {
+      width: 4px;
+      height: 6px;
+      border-radius: 99px;
+      background-color: var(--primary);
+      transition: height 0.2s ease;
+    }
+
+    .equalizer.playing .eq-bar {
+      animation: eqBounce 0.9s ease-in-out infinite alternate;
+    }
+
+    .equalizer.playing .eq-bar:nth-child(1) { animation-delay: 0.05s; animation-duration: 0.72s; }
+    .equalizer.playing .eq-bar:nth-child(2) { animation-delay: 0.20s; animation-duration: 0.88s; }
+    .equalizer.playing .eq-bar:nth-child(3) { animation-delay: 0.10s; animation-duration: 0.64s; }
+    .equalizer.playing .eq-bar:nth-child(4) { animation-delay: 0.35s; animation-duration: 0.95s; }
+    .equalizer.playing .eq-bar:nth-child(5) { animation-delay: 0.15s; animation-duration: 0.78s; }
+    .equalizer.playing .eq-bar:nth-child(6) { animation-delay: 0.28s; animation-duration: 0.68s; }
+    .equalizer.playing .eq-bar:nth-child(7) { animation-delay: 0.08s; animation-duration: 0.84s; }
+    .equalizer.playing .eq-bar:nth-child(8) { animation-delay: 0.24s; animation-duration: 0.74s; }
+    .equalizer.playing .eq-bar:nth-child(9) { animation-delay: 0.12s; animation-duration: 0.90s; }
+    .equalizer.playing .eq-bar:nth-child(10) { animation-delay: 0.30s; animation-duration: 0.66s; }
+    .equalizer.playing .eq-bar:nth-child(11) { animation-delay: 0.18s; animation-duration: 0.80s; }
+    .equalizer.playing .eq-bar:nth-child(12) { animation-delay: 0.02s; animation-duration: 0.70s; }
+
+    @keyframes eqBounce {
+      0% { height: 5px; opacity: 0.55; }
+      50% { height: 26px; opacity: 1; }
+      100% { height: 11px; opacity: 0.8; }
+    }
+
+    /* 空状態 / PiP中 / エラーフォールバックオーバーレイ */
+    .state-overlay {
+      position: absolute;
+      inset: 0;
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .state-overlay.active {
+      display: flex;
+    }
+
+    .state-overlay-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .state-overlay.error .state-overlay-icon {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .state-overlay h3 {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .state-overlay p {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      max-width: 420px;
+    }
+
+    .overlay-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    /* 曲情報 & コントロールセクション */
+    .controls-section {
+      padding: 16px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .now-playing-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .now-playing-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .now-playing-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .now-playing-sub {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .external-yt-link {
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background-color: var(--bg-subtle);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: all var(--transition);
+    }
+
+    .external-yt-link:hover {
+      background-color: var(--bg-hover);
+      color: var(--primary);
+    }
+
+    /* シークバー */
+    .seek-area {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .range-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      border: 2px solid var(--bg-surface);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s ease;
+    }
+
+    .range-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    .range-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      border: 2px solid var(--bg-surface);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+    }
+
+    /* メインコントロールボタン群 */
+    .transport-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .transport-left,
+    .transport-center,
+    .transport-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      color: var(--text-secondary);
+      background-color: transparent;
+    }
+
+    .ctrl-btn:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    .ctrl-btn.active {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .ctrl-btn-text {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: var(--radius-md);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background-color: var(--bg-subtle);
+    }
+
+    .ctrl-btn-text:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .ctrl-btn-text.active {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .play-pause-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background-color: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(68, 150, 211, 0.35);
+    }
+
+    .play-pause-btn:hover {
+      background-color: var(--primary-hover);
+      transform: scale(1.05);
+    }
+
+    .play-pause-btn:active {
+      transform: scale(0.98);
+    }
+
+    .volume-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .volume-slider {
+      width: 78px;
+    }
+
+    .speed-btn {
+      min-width: 52px;
+      height: 34px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+    }
+
+    .speed-btn:hover {
+      background-color: var(--bg-hover);
+      color: var(--primary);
+    }
+
+    /* ==========================================================================
+       7. キュー（プレイリスト）管理パネル
+       ========================================================================== */
+    .queue-card {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 96px);
+      min-height: 440px;
+    }
+
+    .queue-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .queue-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .queue-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .queue-count {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+    }
+
+    .queue-tools {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .queue-tool-btn {
+      height: 32px;
+      padding: 0 9px;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background-color: transparent;
+    }
+
+    .queue-tool-btn:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    .queue-tool-btn.active {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .queue-tool-btn.danger-confirm {
+      background-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .queue-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .queue-list::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .queue-list::-webkit-scrollbar-thumb {
+      background-color: var(--border-color);
+      border-radius: 999px;
+    }
+
+    .queue-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .queue-item:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .queue-item.active {
+      background-color: var(--primary-soft);
+      border-color: var(--primary-border);
+    }
+
+    .queue-index {
+      width: 22px;
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .queue-item.active .queue-index {
+      color: var(--primary);
+    }
+
+    .queue-thumb-box {
+      position: relative;
+      width: 68px;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background-color: var(--bg-subtle);
+      flex-shrink: 0;
+    }
+
+    .queue-thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .queue-item-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .queue-item-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-item.active .queue-item-title {
+      color: var(--primary);
+    }
+
+    .queue-item-author {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .q-act-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+    }
+
+    .q-act-btn:hover {
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+    }
+
+    .q-act-btn.delete:hover {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .queue-empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 36px 20px;
+      gap: 10px;
+      color: var(--text-secondary);
+    }
+
+    .queue-empty p {
+      font-size: 0.84rem;
+      max-width: 260px;
+    }
+
+    /* ==========================================================================
+       8. トースト通知 (alert() 代替)
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      max-width: calc(100vw - 40px);
+    }
+
+    .toast {
+      pointer-events: auto;
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: toastSlideIn 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .toast.error {
+      border-left-color: var(--danger);
+    }
+
+    .toast.warning {
+      border-left-color: var(--warning);
+    }
+
+    @keyframes toastSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ==========================================================================
+       9. レスポンシブ対応 (タブレット・スマートフォン)
+       ========================================================================== */
+    @media (max-width: 980px) {
+      .main-container {
+        grid-template-columns: 1fr;
+        padding: 14px;
+        gap: 16px;
+      }
+
+      .queue-card {
+        max-height: none;
+        min-height: 320px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .header-inner {
+        padding: 10px 14px;
+      }
+
+      .brand-badge,
+      .hide-mobile {
+        display: none;
+      }
+
+      .input-row {
+        flex-direction: column;
+      }
+
+      .input-btn-group {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .controls-section {
+        padding: 14px;
+      }
+
+      .transport-bar {
+        justify-content: center;
+      }
+
+      .transport-center {
+        order: -1;
+        width: 100%;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 4px;
+      }
+
+      .transport-left,
+      .transport-right {
+        justify-content: center;
+      }
+
+      .volume-slider {
+        width: 64px;
+      }
+
+      .queue-item-actions {
+        gap: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- ========================================================================
+       ヘッダー
+       ======================================================================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="6 3 20 12 6 21 6 3"></polygon>
+          </svg>
+        </div>
+        <span class="brand-title">StreamQueue</span>
+        <span class="brand-badge">PiP &amp; Audio</span>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="host-toggle-btn" class="chip-btn" title="通常ホストと互換ホスト(youtube-nocookie.com)を切り替えます">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span id="host-toggle-label">通常ホスト</span>
+        </button>
+
+        <button type="button" id="load-samples-btn" class="chip-btn" title="テスト用のサンプル曲を追加">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+          <span class="hide-mobile">サンプル追加</span>
+        </button>
+
+        <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="テーマ切替" title="ライト/ダークモード切替">
+          <svg id="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       メインエリア
+       ======================================================================== -->
+  <main class="main-container">
+    <!-- 左カラム：URL入力 + プレイヤー + コントロール -->
+    <div class="left-column">
+      <!-- URL解析・追加カード -->
+      <section class="card input-card" aria-label="動画URL入力">
+        <div class="input-row">
+          <div class="input-wrapper">
+            <svg class="input-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+            <input
+              type="text"
+              id="url-input"
+              class="url-input"
+              placeholder="YouTube URL、youtu.be、Shorts、ライブURL、または動画ID..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" id="clear-input-btn" class="clear-input-btn" aria-label="入力をクリア">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 6 6 18M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div class="input-btn-group" style="display:flex; gap:8px;">
+            <button type="button" id="play-now-btn" class="btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <span>今すぐ再生</span>
+            </button>
+            <button type="button" id="add-queue-btn" class="btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+              <span>キューに追加</span>
+            </button>
+          </div>
+        </div>
+        <div class="input-hint">
+          <span>対応: 通常 / youtu.be / Shorts / Live / 11桁動画ID</span>
+          <span>Enter: 今すぐ再生 / Shift+Enter: キューに追加</span>
+        </div>
+      </section>
+
+      <!-- プレイヤー本体カード -->
+      <section class="card player-card" aria-label="メディアプレイヤー">
+        <div id="viewport-wrapper" class="viewport-wrapper">
+          <!-- PiP移動対象となるプレイヤーコンテナ -->
+          <div id="player-stage">
+            <div id="yt-player-mount"></div>
+          </div>
+
+          <!-- 音声のみモード時のビジュアルUI -->
+          <div id="audio-only-overlay" class="audio-only-overlay">
+            <div class="audio-visual-row">
+              <img id="audio-thumb" class="audio-thumb" src="" alt="" />
+              <div class="audio-meta">
+                <div class="audio-badge">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                  </svg>
+                  <span>音声のみモード・バックグラウンド維持</span>
+                </div>
+                <div id="audio-title" class="audio-title">再生中の動画はありません</div>
+                <div id="audio-author" class="audio-author">キューから曲を選択してください</div>
+              </div>
+              <div id="equalizer" class="equalizer" aria-hidden="true">
+                <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+                <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+                <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+                <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 初期未選択状態オーバーレイ -->
+          <div id="empty-overlay" class="state-overlay active">
+            <div class="state-overlay-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="6 3 20 12 6 21 6 3"></polygon>
+              </svg>
+            </div>
+            <h3>再生する動画を追加してください</h3>
+            <p>上の入力欄にYouTubeのURLまたは動画IDを入力するか、サンプル曲を読み込んで再生を始められます。</p>
+            <div class="overlay-actions">
+              <button type="button" id="empty-sample-btn" class="btn-primary">サンプルプレイリストを読み込む</button>
+            </div>
+          </div>
+
+          <!-- PiP小窓再生中のプレースホルダー -->
+          <div id="pip-overlay" class="state-overlay">
+            <div class="state-overlay-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                <rect x="12" y="10" width="8" height="6" rx="1"></rect>
+              </svg>
+            </div>
+            <h3>ピクチャー・イン・ピクチャーで再生中</h3>
+            <p>他のタブやアプリを操作中も最前面の小窓で再生を継続できます。</p>
+            <div class="overlay-actions">
+              <button type="button" id="restore-pip-btn" class="btn-primary">元の画面に戻す</button>
+            </div>
+          </div>
+
+          <!-- 埋め込み制限エラーフォールバックオーバーレイ -->
+          <div id="error-overlay" class="state-overlay error">
+            <div class="state-overlay-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+            </div>
+            <h3 id="error-overlay-title">埋め込み再生が制限されています</h3>
+            <p id="error-overlay-desc">投稿者の設定により外部プレイヤーでの再生がブロックされました。独立ウィンドウで視聴するか、次の曲へ進めます。</p>
+            <div class="overlay-actions">
+              <button type="button" id="fallback-popup-btn" class="btn-primary">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <line x1="10" y1="14" x2="21" y2="3"></line>
+                </svg>
+                <span>独立ウィンドウで再生</span>
+              </button>
+              <button type="button" id="fallback-next-btn" class="btn-secondary">次の曲へスキップ</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- コントロールセクション -->
+        <div class="controls-section">
+          <div class="now-playing-header">
+            <div class="now-playing-info">
+              <div id="np-title" class="now-playing-title">待機中</div>
+              <div class="now-playing-sub">
+                <span id="np-author">URLを入力して再生を開始</span>
+              </div>
+            </div>
+            <a id="np-external-link" class="external-yt-link" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" style="display:none;">
+              <span>YouTube</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+            </a>
+          </div>
+
+          <!-- シークバー -->
+          <div class="seek-area">
+            <input type="range" id="seek-slider" class="range-slider" min="0" max="100" step="0.1" value="0" aria-label="再生位置シークバー" />
+            <div class="time-row">
+              <span id="time-current">0:00</span>
+              <span id="time-duration">0:00</span>
+            </div>
+          </div>
+
+          <!-- メイン操作バー -->
+          <div class="transport-bar">
+            <!-- 左：音声のみモード & PiP小窓再生 -->
+            <div class="transport-left">
+              <button type="button" id="audio-only-btn" class="ctrl-btn-text" title="映像を隠して省電力で再生（音声のみモード）">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                </svg>
+                <span>音声のみ</span>
+              </button>
+
+              <button type="button" id="pip-btn" class="ctrl-btn-text" title="最前面のミニウィンドウで再生 (PiP)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                  <rect x="12" y="10" width="8" height="6" rx="1"></rect>
+                </svg>
+                <span>PiP小窓</span>
+              </button>
+            </div>
+
+            <!-- 中央：前後スキップ・±10秒・再生/一時停止 -->
+            <div class="transport-center">
+              <button type="button" id="prev-btn" class="ctrl-btn" aria-label="前の曲" title="前の曲">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="19 20 9 12 19 4 19 20"></polygon>
+                  <line x1="5" y1="19" x2="5" y2="5"></line>
+                </svg>
+              </button>
+
+              <button type="button" id="rewind-btn" class="ctrl-btn" aria-label="10秒戻す" title="10秒戻す">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                  <path d="M3 3v5h5"></path>
+                </svg>
+              </button>
+
+              <button type="button" id="play-pause-btn" class="play-pause-btn" aria-label="再生・一時停止" title="再生 / 一時停止">
+                <svg id="icon-play" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+                  <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                </svg>
+                <svg id="icon-pause" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="display:none;">
+                  <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                  <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                </svg>
+              </button>
+
+              <button type="button" id="forward-btn" class="ctrl-btn" aria-label="10秒進む" title="10秒進む">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+                  <path d="M21 3v5h-5"></path>
+                </svg>
+              </button>
+
+              <button type="button" id="next-btn" class="ctrl-btn" aria-label="次の曲" title="次の曲">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="5 4 15 12 5 20 5 4"></polygon>
+                  <line x1="19" y1="5" x2="19" y2="19"></line>
+                </svg>
+              </button>
+            </div>
+
+            <!-- 右：音量 & 再生速度 -->
+            <div class="transport-right">
+              <div class="volume-group">
+                <button type="button" id="mute-btn" class="ctrl-btn" aria-label="ミュート切替" title="ミュート切替">
+                  <svg id="icon-vol-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                  </svg>
+                  <svg id="icon-vol-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                  </svg>
+                </button>
+                <input type="range" id="volume-slider" class="range-slider volume-slider" min="0" max="100" value="80" aria-label="音量調整" />
+              </div>
+
+              <button type="button" id="speed-btn" class="speed-btn" title="再生速度を変更 (0.75x 〜 2.0x)">1.0x</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 右カラム：キュー（プレイリスト）管理 -->
+    <aside class="card queue-card" aria-label="再生キュー">
+      <div class="queue-header">
+        <div class="queue-title-group">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary);">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+          </svg>
+          <h2 class="queue-title">再生キュー</h2>
+          <span id="queue-count" class="queue-count">0曲</span>
+        </div>
+
+        <div class="queue-tools">
+          <button type="button" id="shuffle-btn" class="queue-tool-btn" title="シャッフル再生">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 3 21 3 21 8"></polyline>
+              <line x1="4" y1="20" x2="21" y2="3"></line>
+              <polyline points="21 16 21 21 16 21"></polyline>
+              <line x1="15" y1="15" x2="21" y2="21"></line>
+              <line x1="4" y1="4" x2="9" y2="9"></line>
+            </svg>
+            <span>シャッフル</span>
+          </button>
+
+          <button type="button" id="loop-btn" class="queue-tool-btn" title="全曲ループ再生">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="17 1 21 5 17 9"></polyline>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+              <polyline points="7 23 3 19 7 15"></polyline>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+            </svg>
+            <span id="loop-label">ループ</span>
+          </button>
+
+          <button type="button" id="clear-queue-btn" class="queue-tool-btn" title="キューをすべて削除">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span id="clear-queue-label">全削除</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="queue-list" class="queue-list"></div>
+    </aside>
+  </main>
+
+  <!-- トースト通知コンテナ -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script>
+    /**
+     * ==========================================================================
+     * StreamQueue — YouTube URL解析・再生＆キュー管理・PiP・音声モードアプリ
+     * ==========================================================================
+     */
+    (() => {
+      "use strict";
+
+      /* ------------------------------------------------------------------------
+         1. 定数・サンプルデータ・アプリケーション状態
+         ------------------------------------------------------------------------ */
+      const STORAGE_KEY = "streamqueue_app_state_v1";
+      const PLAYBACK_RATES = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+
+      // テスト用サンプル動画（埋め込み許可済みの公式・音楽・高画質映像）
+      const SAMPLE_TRACKS = [
+        {
+          videoId: "jfKfPfyJRdk",
+          title: "lofi hip hop radio - beats to relax/study to",
+          author: "Lofi Girl (Live)"
+        },
+        {
+          videoId: "M7lc1UVf-VE",
+          title: "YouTube Developers Live: Embedded Web Player",
+          author: "Google for Developers"
+        },
+        {
+          videoId: "aqz-KE-bpKQ",
+          title: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film",
+          author: "Blender"
+        },
+        {
+          videoId: "LXb3EKWsInQ",
+          title: "COSTA RICA IN 4K 60fps HDR (Ultra HD)",
+          author: "Jacob + Katie Schwarz"
+        }
+      ];
+
+      const state = {
+        queue: [],
+        currentIndex: -1,
+        isPlaying: false,
+        isLoopAll: true,
+        isShuffle: false,
+        audioOnly: false,
+        volume: 80,
+        isMuted: false,
+        playbackRate: 1.0,
+        useNoCookie: false,
+        theme: "light",
+        retryCount: 0,
+        userPaused: false
+      };
+
+      // プレイヤー・API・タイマー管理用ランタイム変数
+      let ytPlayer = null;
+      let isYtApiReady = false;
+      let pendingLoadTask = null;
+      let seekTimer = null;
+      let isSeeking = false;
+      let pipWindowRef = null;
+      let clearConfirmTimer = null;
+      let isClearConfirming = false;
+      let audioCtx = null;
+
+      /* ------------------------------------------------------------------------
+         2. DOM要素の参照キャッシュ
+         ------------------------------------------------------------------------ */
+      const dom = {
+        urlInput: document.getElementById("url-input"),
+        clearInputBtn: document.getElementById("clear-input-btn"),
+        playNowBtn: document.getElementById("play-now-btn"),
+        addQueueBtn: document.getElementById("add-queue-btn"),
+        hostToggleBtn: document.getElementById("host-toggle-btn"),
+        hostToggleLabel: document.getElementById("host-toggle-label"),
+        loadSamplesBtn: document.getElementById("load-samples-btn"),
+        emptySampleBtn: document.getElementById("empty-sample-btn"),
+        themeToggleBtn: document.getElementById("theme-toggle-btn"),
+        themeIconSun: document.getElementById("theme-icon-sun"),
+        themeIconMoon: document.getElementById("theme-icon-moon"),
+
+        viewportWrapper: document.getElementById("viewport-wrapper"),
+        playerStage: document.getElementById("player-stage"),
+        ytPlayerMount: document.getElementById("yt-player-mount"),
+        audioOnlyOverlay: document.getElementById("audio-only-overlay"),
+        audioThumb: document.getElementById("audio-thumb"),
+        audioTitle: document.getElementById("audio-title"),
+        audioAuthor: document.getElementById("audio-author"),
+        equalizer: document.getElementById("equalizer"),
+
+        emptyOverlay: document.getElementById("empty-overlay"),
+        pipOverlay: document.getElementById("pip-overlay"),
+        restorePipBtn: document.getElementById("restore-pip-btn"),
+        errorOverlay: document.getElementById("error-overlay"),
+        errorOverlayTitle: document.getElementById("error-overlay-title"),
+        errorOverlayDesc: document.getElementById("error-overlay-desc"),
+        fallbackPopupBtn: document.getElementById("fallback-popup-btn"),
+        fallbackNextBtn: document.getElementById("fallback-next-btn"),
+
+        npTitle: document.getElementById("np-title"),
+        npAuthor: document.getElementById("np-author"),
+        npExternalLink: document.getElementById("np-external-link"),
+        seekSlider: document.getElementById("seek-slider"),
+        timeCurrent: document.getElementById("time-current"),
+        timeDuration: document.getElementById("time-duration"),
+
+        audioOnlyBtn: document.getElementById("audio-only-btn"),
+        pipBtn: document.getElementById("pip-btn"),
+        prevBtn: document.getElementById("prev-btn"),
+        rewindBtn: document.getElementById("rewind-btn"),
+        playPauseBtn: document.getElementById("play-pause-btn"),
+        iconPlay: document.getElementById("icon-play"),
+        iconPause: document.getElementById("icon-pause"),
+        forwardBtn: document.getElementById("forward-btn"),
+        nextBtn: document.getElementById("next-btn"),
+        muteBtn: document.getElementById("mute-btn"),
+        iconVolOn: document.getElementById("icon-vol-on"),
+        iconVolOff: document.getElementById("icon-vol-off"),
+        volumeSlider: document.getElementById("volume-slider"),
+        speedBtn: document.getElementById("speed-btn"),
+
+        queueCount: document.getElementById("queue-count"),
+        shuffleBtn: document.getElementById("shuffle-btn"),
+        loopBtn: document.getElementById("loop-btn"),
+        clearQueueBtn: document.getElementById("clear-queue-btn"),
+        clearQueueLabel: document.getElementById("clear-queue-label"),
+        queueList: document.getElementById("queue-list"),
+        toastContainer: document.getElementById("toast-container")
+      };
+
+      /* ------------------------------------------------------------------------
+         3. ユーティリティ関数 (URL解析・時間フォーマット・通知・永続化)
+         ------------------------------------------------------------------------ */
+
+      /**
+       * YouTubeの各種URL形式および11桁動画IDを解析し、videoIdを返す
+       * 対応: watch?v=, youtu.be/, /shorts/, /live/, /embed/, 直接ID
+       */
+      function parseYouTubeVideoId(rawInput) {
+        if (!rawInput || typeof rawInput !== "string") return null;
+        const trimmed = rawInput.trim();
+        if (!trimmed) return null;
+
+        // 11桁の動画ID直接入力パターン
+        const idPattern = /^[a-zA-Z0-9_-]{11}$/;
+        if (idPattern.test(trimmed)) {
+          return trimmed;
+        }
+
+        // URLとして解析
+        let urlObj;
+        try {
+          const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+          urlObj = new URL(withProtocol);
+        } catch {
+          return null;
+        }
+
+        const hostname = urlObj.hostname.replace(/^www\./, "").toLowerCase();
+        const pathname = urlObj.pathname;
+
+        // 短縮URL: youtu.be/VIDEO_ID
+        if (hostname === "youtu.be") {
+          const candidate = pathname.split("/").filter(Boolean)[0];
+          return candidate && idPattern.test(candidate) ? candidate : null;
+        }
+
+        // YouTube各種ドメイン
+        if (
+          hostname === "youtube.com" ||
+          hostname === "m.youtube.com" ||
+          hostname === "music.youtube.com" ||
+          hostname === "youtube-nocookie.com"
+        ) {
+          // 通常動画: /watch?v=VIDEO_ID
+          const vParam = urlObj.searchParams.get("v");
+          if (vParam && idPattern.test(vParam)) {
+            return vParam;
+          }
+
+          // パス形式: /shorts/ID, /live/ID, /embed/ID, /v/ID
+          const pathMatch = pathname.match(/^\/(shorts|live|embed|v)\/([a-zA-Z0-9_-]{11})/);
+          if (pathMatch && pathMatch[2]) {
+            return pathMatch[2];
+          }
+        }
+
+        return null;
+      }
+
+      /**
+       * サムネイルURL生成
+       */
+      function getThumbnailUrl(videoId) {
+        return `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+      }
+
+      /**
+       * 秒数を mm:ss または hh:mm:ss にフォーマット
+       */
+      function formatTime(seconds) {
+        if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+        const total = Math.floor(seconds);
+        const hrs = Math.floor(total / 3600);
+        const mins = Math.floor((total % 3600) / 60);
+        const secs = total % 60;
+        const pad = (n) => String(n).padStart(2, "0");
+        return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`;
+      }
+
+      /**
+       * トースト通知を表示（alert()の代替）
+       */
+      function showToast(message, type = "info", duration = 3400) {
+        const toast = document.createElement("div");
+        toast.className = `toast ${type}`;
+        toast.textContent = message;
+        dom.toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = "0";
+          toast.style.transform = "translateY(8px)";
+          toast.style.transition = "all 0.2s ease";
+          setTimeout(() => toast.remove(), 220);
+        }, duration);
+      }
+
+      /**
+       * localStorageへ現在のキューと設定を自動保存
+       */
+      function saveState() {
+        try {
+          const payload = {
+            queue: state.queue,
+            currentIndex: state.currentIndex,
+            isLoopAll: state.isLoopAll,
+            isShuffle: state.isShuffle,
+            audioOnly: state.audioOnly,
+            volume: state.volume,
+            isMuted: state.isMuted,
+            playbackRate: state.playbackRate,
+            useNoCookie: state.useNoCookie,
+            theme: state.theme
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          console.warn("状態の保存に失敗しました:", err);
+        }
+      }
+
+      /**
+       * localStorageから保存済み状態を復元
+       */
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.queue)) state.queue = parsed.queue;
+            if (typeof parsed.currentIndex === "number") state.currentIndex = parsed.currentIndex;
+            if (typeof parsed.isLoopAll === "boolean") state.isLoopAll = parsed.isLoopAll;
+            if (typeof parsed.isShuffle === "boolean") state.isShuffle = parsed.isShuffle;
+            if (typeof parsed.audioOnly === "boolean") state.audioOnly = parsed.audioOnly;
+            if (typeof parsed.volume === "number") state.volume = parsed.volume;
+            if (typeof parsed.isMuted === "boolean") state.isMuted = parsed.isMuted;
+            if (typeof parsed.playbackRate === "number") state.playbackRate = parsed.playbackRate;
+            if (typeof parsed.useNoCookie === "boolean") state.useNoCookie = parsed.useNoCookie;
+            if (parsed.theme === "dark" || parsed.theme === "light") {
+              state.theme = parsed.theme;
+            }
+          } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+            state.theme = "dark";
+          }
+        } catch (err) {
+          console.warn("保存データの読み込みに失敗しました:", err);
+        }
+
+        // インデックス整合性チェック
+        if (state.queue.length === 0) {
+          state.currentIndex = -1;
+        } else if (state.currentIndex < 0 || state.currentIndex >= state.queue.length) {
+          state.currentIndex = 0;
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         4. 動画メタデータ取得 (YouTube oEmbed API + IFrame API補完)
+         ------------------------------------------------------------------------ */
+      async function fetchVideoMetadata(item) {
+        try {
+          const endpoint = `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${encodeURIComponent(item.videoId)}&format=json`;
+          const res = await fetch(endpoint);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.title) {
+            item.title = data.title;
+            item.author = data.author_name || "YouTube";
+            saveState();
+            renderQueue();
+            updateNowPlayingUI();
+            updateMediaSession();
+          }
+        } catch {
+          // oEmbed非対応または制限動画の場合は再生時にgetVideoDataで補完
+        }
+      }
+
+      function syncMetadataFromPlayer() {
+        if (!ytPlayer || typeof ytPlayer.getVideoData !== "function") return;
+        const currentTrack = getCurrentTrack();
+        if (!currentTrack) return;
+
+        try {
+          const info = ytPlayer.getVideoData();
+          if (info && info.title && info.title !== currentTrack.title) {
+            currentTrack.title = info.title;
+            if (info.author) currentTrack.author = info.author;
+            saveState();
+            renderQueue();
+            updateNowPlayingUI();
+            updateMediaSession();
+          }
+        } catch {
+          // 無視
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         5. YouTube IFrame Player API 管理 & エラー自動回避
+         ------------------------------------------------------------------------ */
+      function initYouTubeIframeAPI() {
+        if (window.YT && window.YT.Player) {
+          isYtApiReady = true;
+          if (pendingLoadTask) {
+            pendingLoadTask();
+            pendingLoadTask = null;
+          }
+          return;
+        }
+
+        window.onYouTubeIframeAPIReady = () => {
+          isYtApiReady = true;
+          if (pendingLoadTask) {
+            pendingLoadTask();
+            pendingLoadTask = null;
+          }
+        };
+
+        const script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.async = true;
+        document.head.appendChild(script);
+      }
+
+      /**
+       * 指定videoIdでプレイヤーをロード/生成（ホスト自動切替対応）
+       */
+      function loadTrackInPlayer(videoId, autoplay = true) {
+        hideErrorOverlay();
+        dom.emptyOverlay.classList.remove("active");
+
+        const execute = () => {
+          // ホスト切替を確実に反映するため、既存インスタンスが別ホストなら破棄して再構築
+          const expectedHost = state.useNoCookie
+            ? "https://www.youtube-nocookie.com"
+            : "https://www.youtube.com";
+
+          if (ytPlayer && ytPlayer._customHost === expectedHost && typeof ytPlayer.loadVideoById === "function") {
+            if (autoplay) {
+              ytPlayer.loadVideoById(videoId);
+            } else {
+              ytPlayer.cueVideoById(videoId);
+            }
+            return;
+          }
+
+          if (ytPlayer && typeof ytPlayer.destroy === "function") {
+            try {
+              ytPlayer.destroy();
+            } catch {
+              // 無視
+            }
+            ytPlayer = null;
+          }
+
+          // マウント要素を再作成
+          dom.playerStage.innerHTML = '<div id="yt-player-mount"></div>';
+
+          const playerVars = {
+            autoplay: autoplay ? 1 : 0,
+            controls: 1,
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            enablejsapi: 1
+          };
+
+          if (window.location.protocol.startsWith("http")) {
+            playerVars.origin = window.location.origin;
+          }
+
+          ytPlayer = new YT.Player("yt-player-mount", {
+            host: expectedHost,
+            videoId: videoId,
+            playerVars: playerVars,
+            events: {
+              onReady: (event) => {
+                ytPlayer._customHost = expectedHost;
+                applyPlayerSettings();
+                if (autoplay) {
+                  event.target.playVideo();
+                }
+                startSeekTimer();
+              },
+              onStateChange: handlePlayerStateChange,
+              onError: handlePlayerError
+            }
+          });
+          ytPlayer._customHost = expectedHost;
+        };
+
+        if (isYtApiReady) {
+          execute();
+        } else {
+          pendingLoadTask = execute;
+        }
+      }
+
+      function applyPlayerSettings() {
+        if (!ytPlayer) return;
+        try {
+          if (typeof ytPlayer.setVolume === "function") {
+            ytPlayer.setVolume(state.volume);
+          }
+          if (typeof ytPlayer.mute === "function" && typeof ytPlayer.unMute === "function") {
+            state.isMuted ? ytPlayer.mute() : ytPlayer.unMute();
+          }
+          if (typeof ytPlayer.setPlaybackRate === "function") {
+            ytPlayer.setPlaybackRate(state.playbackRate);
+          }
+        } catch {
+          // 初期化直後の呼び出しエラー防止
+        }
+      }
+
+      /**
+       * プレイヤー状態変化ハンドラ
+       */
+      function handlePlayerStateChange(event) {
+        const YTState = window.YT ? window.YT.PlayerState : {};
+
+        if (event.data === YTState.PLAYING) {
+          state.isPlaying = true;
+          state.userPaused = false;
+          state.retryCount = 0;
+          hideErrorOverlay();
+          syncMetadataFromPlayer();
+          updatePlayPauseUI();
+          updateMediaSession();
+          startBackgroundAudioKeepAlive();
+        } else if (event.data === YTState.PAUSED) {
+          state.isPlaying = false;
+          updatePlayPauseUI();
+          updateMediaSession();
+          stopBackgroundAudioKeepAlive();
+        } else if (event.data === YTState.ENDED) {
+          state.isPlaying = false;
+          updatePlayPauseUI();
+          playNext(true);
+        }
+      }
+
+      /**
+       * エラー検知＆自動回避（エラー153 / 101 / 150 等の埋め込み制限対策）
+       */
+      function handlePlayerError(event) {
+        const code = event.data;
+        const currentTrack = getCurrentTrack();
+        if (!currentTrack) return;
+
+        // 埋め込み制限・再生制限エラー (101, 150, 153 等) の場合、互換ホストへ自動切替
+        const isEmbedRestriction = [101, 150, 153, 5].includes(code);
+
+        if (isEmbedRestriction && !state.useNoCookie && state.retryCount === 0) {
+          state.useNoCookie = true;
+          state.retryCount = 1;
+          saveState();
+          updateHostToggleUI();
+          showToast("埋め込み制限（エラー" + code + "）を検知。互換ホスト（youtube-nocookie.com）へ自動切替します", "warning", 4200);
+          loadTrackInPlayer(currentTrack.videoId, true);
+          return;
+        }
+
+        // 互換ホストでも再生できない場合、フォールバックUIを表示
+        state.isPlaying = false;
+        updatePlayPauseUI();
+        showErrorOverlay(code, currentTrack);
+      }
+
+      function showErrorOverlay(code, track) {
+        dom.errorOverlayTitle.textContent = `動画の埋め込み再生が制限されています (エラー ${code})`;
+        dom.errorOverlayDesc.textContent = `「${track.title}」は投稿者の設定により外部埋め込み再生が許可されていません。独立ウィンドウで視聴するか、次の曲へスキップできます。`;
+        dom.errorOverlay.classList.add("active");
+      }
+
+      function hideErrorOverlay() {
+        dom.errorOverlay.classList.remove("active");
+      }
+
+      function openFallbackPopup() {
+        const track = getCurrentTrack();
+        if (!track) return;
+        const url = `https://www.youtube.com/watch?v=${track.videoId}`;
+        const width = 900;
+        const height = 540;
+        const left = Math.max(0, (window.screen.width - width) / 2);
+        const top = Math.max(0, (window.screen.height - height) / 2);
+        window.open(url, "YouTubeFallbackWindow", `width=${width},height=${height},left=${left},top=${top},noopener,noreferrer`);
+      }
+
+      /* ------------------------------------------------------------------------
+         6. キュー（プレイリスト）管理ロジック
+         ------------------------------------------------------------------------ */
+      function getCurrentTrack() {
+        if (state.currentIndex < 0 || state.currentIndex >= state.queue.length) {
+          return null;
+        }
+        return state.queue[state.currentIndex];
+      }
+
+      function addTrack(videoId, playImmediately = false, presetMeta = null) {
+        const newItem = {
+          uid: `${videoId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          videoId: videoId,
+          title: presetMeta?.title || `動画ID: ${videoId} (情報取得中...)`,
+          author: presetMeta?.author || "YouTube"
+        };
+
+        state.queue.push(newItem);
+
+        if (!presetMeta) {
+          fetchVideoMetadata(newItem);
+        }
+
+        if (playImmediately || state.currentIndex === -1) {
+          selectAndPlayIndex(state.queue.length - 1, true);
+        } else {
+          saveState();
+          renderQueue();
+          showToast("キューに追加しました");
+        }
+      }
+
+      function selectAndPlayIndex(index, autoplay = true) {
+        if (index < 0 || index >= state.queue.length) return;
+        state.currentIndex = index;
+        state.retryCount = 0;
+        state.userPaused = false;
+        const track = state.queue[index];
+
+        saveState();
+        renderQueue();
+        updateNowPlayingUI();
+        updateMediaSession();
+        loadTrackInPlayer(track.videoId, autoplay);
+      }
+
+      function playNext(autoTriggered = false) {
+        if (state.queue.length === 0) return;
+
+        // シャッフル再生時
+        if (state.isShuffle && state.queue.length > 1) {
+          let nextIdx = state.currentIndex;
+          while (nextIdx === state.currentIndex) {
+            nextIdx = Math.floor(Math.random() * state.queue.length);
+          }
+          selectAndPlayIndex(nextIdx, true);
+          return;
+        }
+
+        // 通常順再生時
+        if (state.currentIndex + 1 < state.queue.length) {
+          selectAndPlayIndex(state.currentIndex + 1, true);
+        } else if (state.isLoopAll) {
+          selectAndPlayIndex(0, true);
+        } else if (!autoTriggered) {
+          showToast("キューの最後の曲です");
+        }
+      }
+
+      function playPrev() {
+        if (state.queue.length === 0) return;
+
+        // 3秒以上再生していたら曲の先頭へ戻す
+        if (ytPlayer && typeof ytPlayer.getCurrentTime === "function") {
+          const cur = ytPlayer.getCurrentTime();
+          if (cur > 3) {
+            ytPlayer.seekTo(0, true);
+            return;
+          }
+        }
+
+        if (state.currentIndex - 1 >= 0) {
+          selectAndPlayIndex(state.currentIndex - 1, true);
+        } else if (state.isLoopAll) {
+          selectAndPlayIndex(state.queue.length - 1, true);
+        } else if (ytPlayer && typeof ytPlayer.seekTo === "function") {
+          ytPlayer.seekTo(0, true);
+        }
+      }
+
+      function moveQueueItem(index, direction) {
+        const targetIndex = index + direction;
+        if (targetIndex < 0 || targetIndex >= state.queue.length) return;
+
+        const currentTrackUid = getCurrentTrack()?.uid;
+        const [moved] = state.queue.splice(index, 1);
+        state.queue.splice(targetIndex, 0, moved);
+
+        if (currentTrackUid) {
+          state.currentIndex = state.queue.findIndex((t) => t.uid === currentTrackUid);
+        }
+
+        saveState();
+        renderQueue();
+      }
+
+      function removeQueueItem(index) {
+        if (index < 0 || index >= state.queue.length) return;
+        const wasCurrent = index === state.currentIndex;
+        state.queue.splice(index, 1);
+
+        if (state.queue.length === 0) {
+          state.currentIndex = -1;
+          state.isPlaying = false;
+          if (ytPlayer && typeof ytPlayer.stopVideo === "function") {
+            ytPlayer.stopVideo();
+          }
+          dom.emptyOverlay.classList.add("active");
+          updateNowPlayingUI();
+          updatePlayPauseUI();
+        } else if (wasCurrent) {
+          const nextIdx = Math.min(index, state.queue.length - 1);
+          selectAndPlayIndex(nextIdx, state.isPlaying);
+        } else if (index < state.currentIndex) {
+          state.currentIndex -= 1;
+        }
+
+        saveState();
+        renderQueue();
+      }
+
+      function handleClearQueue() {
+        if (state.queue.length === 0) return;
+
+        if (!isClearConfirming) {
+          isClearConfirming = true;
+          dom.clearQueueBtn.classList.add("danger-confirm");
+          dom.clearQueueLabel.textContent = "本当に削除？";
+          clearTimeout(clearConfirmTimer);
+          clearConfirmTimer = setTimeout(() => {
+            isClearConfirming = false;
+            dom.clearQueueBtn.classList.remove("danger-confirm");
+            dom.clearQueueLabel.textContent = "全削除";
+          }, 2600);
+          return;
+        }
+
+        clearTimeout(clearConfirmTimer);
+        isClearConfirming = false;
+        dom.clearQueueBtn.classList.remove("danger-confirm");
+        dom.clearQueueLabel.textContent = "全削除";
+
+        state.queue = [];
+        state.currentIndex = -1;
+        state.isPlaying = false;
+        if (ytPlayer && typeof ytPlayer.stopVideo === "function") {
+          ytPlayer.stopVideo();
+        }
+        dom.emptyOverlay.classList.add("active");
+        saveState();
+        renderQueue();
+        updateNowPlayingUI();
+        updatePlayPauseUI();
+        showToast("キューを空にしました");
+      }
+
+      /* ------------------------------------------------------------------------
+         7. PiP（ピクチャー・イン・ピクチャー）小窓再生
+         ------------------------------------------------------------------------ */
+      async function togglePictureInPicture() {
+        // すでにPiPが開いている場合は閉じる
+        if (pipWindowRef && !pipWindowRef.closed) {
+          pipWindowRef.close();
+          return;
+        }
+
+        if (state.queue.length === 0) {
+          showToast("先に再生する動画をキューに追加してください", "warning");
+          return;
+        }
+
+        // Document Picture-in-Picture API 対応判定
+        if ("documentPictureInPicture" in window) {
+          try {
+            const pipWin = await window.documentPictureInPicture.requestWindow({
+              width: 440,
+              height: 325
+            });
+            pipWindowRef = pipWin;
+            setupDocumentPiPWindow(pipWin);
+          } catch (err) {
+            console.warn("PiP起動エラー:", err);
+            showToast("PiP小窓の起動がブロックされました。ブラウザ権限をご確認ください", "error");
+          }
+        } else {
+          // 非対応ブラウザ向けフォールバック（独立ミニウィンドウ案内）
+          showToast("お使いのブラウザはDocument PiPに非対応のため、独立小窓で開きます", "warning", 4000);
+          openFallbackPopup();
+        }
+      }
+
+      function setupDocumentPiPWindow(pipWin) {
+        const pipDoc = pipWin.document;
+        pipDoc.documentElement.setAttribute("data-theme", state.theme);
+
+        // PiP小窓専用スタイル注入
+        const style = pipDoc.createElement("style");
+        style.textContent = `
+          :root {
+            --primary: #4496d3;
+            --primary-hover: #3582bc;
+            --bg-body: ${state.theme === "dark" ? "#0f141a" : "#f5f7fa"};
+            --bg-surface: ${state.theme === "dark" ? "#181f27" : "#ffffff"};
+            --bg-subtle: ${state.theme === "dark" ? "#212a35" : "#eef1f5"};
+            --text-main: ${state.theme === "dark" ? "#f1f5f9" : "#1e293b"};
+            --text-secondary: ${state.theme === "dark" ? "#94a3b8" : "#64748b"};
+            --border-color: ${state.theme === "dark" ? "#293340" : "#e2e8f0"};
+          }
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, "Noto Sans JP", sans-serif;
+            background: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+          }
+          .pip-video-box {
+            flex: 1;
+            width: 100%;
+            background: #000;
+            position: relative;
+            min-height: 0;
+          }
+          #player-stage, #yt-player-mount, iframe {
+            width: 100% !important;
+            height: 100% !important;
+            border: 0;
+            display: block;
+          }
+          .pip-controls {
+            background: var(--bg-surface);
+            border-top: 1px solid var(--border-color);
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+          }
+          .pip-track-title {
+            flex: 1;
+            min-width: 0;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .pip-btns {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+          }
+          button {
+            border: none;
+            background: var(--bg-subtle);
+            color: var(--text-main);
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s ease;
+          }
+          button:hover { background: var(--border-color); }
+          button.primary {
+            background: var(--primary);
+            color: #fff;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+          }
+          button.primary:hover { background: var(--primary-hover); }
+        `;
+        pipDoc.head.appendChild(style);
+
+        const videoBox = pipDoc.createElement("div");
+        videoBox.className = "pip-video-box";
+        videoBox.appendChild(dom.playerStage);
+
+        const controls = pipDoc.createElement("div");
+        controls.className = "pip-controls";
+        controls.innerHTML = `
+          <div id="pip-title" class="pip-track-title"></div>
+          <div class="pip-btns">
+            <button type="button" id="pip-prev" title="前の曲" aria-label="前の曲">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="19 20 9 12 19 4 19 20"></polygon>
+                <line x1="5" y1="19" x2="5" y2="5"></line>
+              </svg>
+            </button>
+            <button type="button" id="pip-toggle" class="primary" title="再生 / 一時停止" aria-label="再生・一時停止"></button>
+            <button type="button" id="pip-next" title="次の曲" aria-label="次の曲">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 4 15 12 5 20 5 4"></polygon>
+                <line x1="19" y1="5" x2="19" y2="19"></line>
+              </svg>
+            </button>
+          </div>
+        `;
+
+        pipDoc.body.appendChild(videoBox);
+        pipDoc.body.appendChild(controls);
+
+        // 小窓内コントロールのイベント接続
+        pipDoc.getElementById("pip-prev").addEventListener("click", () => playPrev());
+        pipDoc.getElementById("pip-next").addEventListener("click", () => playNext(false));
+        pipDoc.getElementById("pip-toggle").addEventListener("click", () => togglePlayPause());
+
+        dom.pipOverlay.classList.add("active");
+        dom.pipBtn.classList.add("active");
+        syncPiPWindowUI();
+
+        // PiP小窓が閉じられたらプレイヤーを元のDOMへ安全に復帰
+        pipWin.addEventListener("pagehide", () => {
+          dom.viewportWrapper.insertBefore(dom.playerStage, dom.audioOnlyOverlay);
+          dom.pipOverlay.classList.remove("active");
+          dom.pipBtn.classList.remove("active");
+          pipWindowRef = null;
+        });
+      }
+
+      function syncPiPWindowUI() {
+        if (!pipWindowRef || pipWindowRef.closed) return;
+        const pipDoc = pipWindowRef.document;
+        const titleEl = pipDoc.getElementById("pip-title");
+        const toggleBtn = pipDoc.getElementById("pip-toggle");
+        const track = getCurrentTrack();
+
+        if (titleEl) {
+          titleEl.textContent = track ? track.title : "待機中";
+        }
+        if (toggleBtn) {
+          toggleBtn.innerHTML = state.isPlaying
+            ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>`
+            : `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`;
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         8. 音声のみモード & バックグラウンド維持 & Media Session API
+         ------------------------------------------------------------------------ */
+      function toggleAudioOnlyMode() {
+        state.audioOnly = !state.audioOnly;
+        saveState();
+        applyAudioOnlyUI();
+        showToast(state.audioOnly ? "音声のみモードを有効にしました" : "映像表示に戻しました");
+      }
+
+      function applyAudioOnlyUI() {
+        dom.viewportWrapper.classList.toggle("audio-mode", state.audioOnly);
+        dom.audioOnlyBtn.classList.toggle("active", state.audioOnly);
+        dom.equalizer.classList.toggle("playing", state.isPlaying);
+      }
+
+      /**
+       * バックグラウンド移行時のブラウザスロットリング対策（無音Web Audio補助）
+       */
+      function startBackgroundAudioKeepAlive() {
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!audioCtx) {
+            audioCtx = new AudioContextClass();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.0001; // 可聴域外の極小ゲイン
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+        } catch {
+          // ポリシー制限時は無視
+        }
+      }
+
+      function stopBackgroundAudioKeepAlive() {
+        if (audioCtx && audioCtx.state === "running") {
+          audioCtx.suspend().catch(() => {});
+        }
+      }
+
+      // タブ非表示・画面ロック移行時の再生維持監視
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && state.isPlaying && !state.userPaused && ytPlayer) {
+          setTimeout(() => {
+            if (!state.userPaused && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
+              const ytState = ytPlayer.getPlayerState();
+              if (ytState === 2) {
+                ytPlayer.playVideo();
+              }
+            }
+          }, 350);
+        }
+      });
+
+      /**
+       * OSロック画面・メディアキー連携 (Media Session API)
+       */
+      function updateMediaSession() {
+        if (!("mediaSession" in navigator)) return;
+        const track = getCurrentTrack();
+        if (!track) return;
+
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: track.title,
+            artist: track.author || "YouTube",
+            album: "StreamQueue",
+            artwork: [
+              { src: `https://i.ytimg.com/vi/${track.videoId}/default.jpg`, sizes: "120x90", type: "image/jpeg" },
+              { src: `https://i.ytimg.com/vi/${track.videoId}/mqdefault.jpg`, sizes: "320x180", type: "image/jpeg" },
+              { src: `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`, sizes: "480x360", type: "image/jpeg" }
+            ]
+          });
+          navigator.mediaSession.playbackState = state.isPlaying ? "playing" : "paused";
+        } catch {
+          // 一部環境での未サポート無視
+        }
+      }
+
+      function initMediaSessionHandlers() {
+        if (!("mediaSession" in navigator)) return;
+        const handlers = {
+          play: () => {
+            state.userPaused = false;
+            if (ytPlayer && typeof ytPlayer.playVideo === "function") ytPlayer.playVideo();
+          },
+          pause: () => {
+            state.userPaused = true;
+            if (ytPlayer && typeof ytPlayer.pauseVideo === "function") ytPlayer.pauseVideo();
+          },
+          previoustrack: () => playPrev(),
+          nexttrack: () => playNext(false),
+          seekbackward: (details) => seekRelative(-(details.seekOffset || 10)),
+          seekforward: (details) => seekRelative(details.seekOffset || 10),
+          seekto: (details) => {
+            if (ytPlayer && typeof ytPlayer.seekTo === "function" && typeof details.seekTime === "number") {
+              ytPlayer.seekTo(details.seekTime, true);
+            }
+          }
+        };
+
+        for (const [action, handler] of Object.entries(handlers)) {
+          try {
+            navigator.mediaSession.setActionHandler(action, handler);
+          } catch {
+            // 非対応アクションは無視
+          }
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         9. 基本再生コントロール & シークバー同期
+         ------------------------------------------------------------------------ */
+      function togglePlayPause() {
+        if (state.queue.length === 0) return;
+
+        if (!ytPlayer || typeof ytPlayer.getPlayerState !== "function") {
+          const track = getCurrentTrack();
+          if (track) loadTrackInPlayer(track.videoId, true);
+          return;
+        }
+
+        const ytState = ytPlayer.getPlayerState();
+        if (ytState === 1) {
+          state.userPaused = true;
+          ytPlayer.pauseVideo();
+        } else {
+          state.userPaused = false;
+          ytPlayer.playVideo();
+        }
+      }
+
+      function seekRelative(offsetSeconds) {
+        if (!ytPlayer || typeof ytPlayer.getCurrentTime !== "function") return;
+        const current = ytPlayer.getCurrentTime() || 0;
+        const duration = ytPlayer.getDuration() || 0;
+        const target = Math.max(0, Math.min(duration || current + offsetSeconds, current + offsetSeconds));
+        ytPlayer.seekTo(target, true);
+        updateSeekUI(target, duration);
+      }
+
+      function startSeekTimer() {
+        stopSeekTimer();
+        seekTimer = setInterval(() => {
+          if (isSeeking || !ytPlayer || typeof ytPlayer.getCurrentTime !== "function") return;
+          const current = ytPlayer.getCurrentTime() || 0;
+          const duration = ytPlayer.getDuration() || 0;
+          updateSeekUI(current, duration);
+        }, 500);
+      }
+
+      function stopSeekTimer() {
+        if (seekTimer) {
+          clearInterval(seekTimer);
+          seekTimer = null;
+        }
+      }
+
+      function updateSeekUI(current, duration) {
+        dom.timeCurrent.textContent = formatTime(current);
+        dom.timeDuration.textContent = formatTime(duration);
+        if (duration > 0) {
+          dom.seekSlider.max = duration;
+          dom.seekSlider.value = current;
+        } else {
+          dom.seekSlider.value = 0;
+        }
+      }
+
+      function cyclePlaybackRate() {
+        const idx = PLAYBACK_RATES.indexOf(state.playbackRate);
+        const nextRate = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
+        state.playbackRate = nextRate;
+        if (ytPlayer && typeof ytPlayer.setPlaybackRate === "function") {
+          ytPlayer.setPlaybackRate(nextRate);
+        }
+        dom.speedBtn.textContent = `${nextRate}x`;
+        saveState();
+      }
+
+      /* ------------------------------------------------------------------------
+         10. UI描画・同期関数
+         ------------------------------------------------------------------------ */
+      function applyThemeUI() {
+        document.documentElement.setAttribute("data-theme", state.theme);
+        const isDark = state.theme === "dark";
+        dom.themeIconSun.style.display = isDark ? "block" : "none";
+        dom.themeIconMoon.style.display = isDark ? "none" : "block";
+      }
+
+      function updateHostToggleUI() {
+        dom.hostToggleBtn.classList.toggle("active", state.useNoCookie);
+        dom.hostToggleLabel.textContent = state.useNoCookie ? "互換ホスト(NoCookie)" : "通常ホスト";
+      }
+
+      function updatePlayPauseUI() {
+        dom.iconPlay.style.display = state.isPlaying ? "none" : "block";
+        dom.iconPause.style.display = state.isPlaying ? "block" : "none";
+        dom.equalizer.classList.toggle("playing", state.isPlaying);
+        syncPiPWindowUI();
+      }
+
+      function updateNowPlayingUI() {
+        const track = getCurrentTrack();
+        if (!track) {
+          dom.npTitle.textContent = "待機中";
+          dom.npAuthor.textContent = "URLを入力して再生を開始";
+          dom.npExternalLink.style.display = "none";
+          dom.audioTitle.textContent = "再生中の動画はありません";
+          dom.audioAuthor.textContent = "キューから曲を選択してください";
+          dom.audioThumb.src = "";
+          updateSeekUI(0, 0);
+          syncPiPWindowUI();
+          return;
+        }
+
+        dom.npTitle.textContent = track.title;
+        dom.npAuthor.textContent = track.author;
+        dom.npExternalLink.href = `https://www.youtube.com/watch?v=${track.videoId}`;
+        dom.npExternalLink.style.display = "inline-flex";
+
+        dom.audioTitle.textContent = track.title;
+        dom.audioAuthor.textContent = track.author;
+        dom.audioThumb.src = getThumbnailUrl(track.videoId);
+        syncPiPWindowUI();
+      }
+
+      function updateQueueToolsUI() {
+        dom.shuffleBtn.classList.toggle("active", state.isShuffle);
+        dom.loopBtn.classList.toggle("active", state.isLoopAll);
+        dom.volumeSlider.value = state.isMuted ? 0 : state.volume;
+        dom.iconVolOn.style.display = state.isMuted || state.volume === 0 ? "none" : "block";
+        dom.iconVolOff.style.display = state.isMuted || state.volume === 0 ? "block" : "none";
+        dom.speedBtn.textContent = `${state.playbackRate}x`;
+      }
+
+      function renderQueue() {
+        dom.queueCount.textContent = `${state.queue.length}曲`;
+        dom.queueList.innerHTML = "";
+
+        if (state.queue.length === 0) {
+          const emptyDiv = document.createElement("div");
+          emptyDiv.className = "queue-empty";
+          emptyDiv.innerHTML = `
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-muted);">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+            <p>キューに曲がありません。URLを追加するかサンプルを読み込んでください。</p>
+          `;
+          dom.queueList.appendChild(emptyDiv);
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        state.queue.forEach((item, index) => {
+          const isCurrent = index === state.currentIndex;
+          const row = document.createElement("div");
+          row.className = `queue-item${isCurrent ? " active" : ""}`;
+          row.setAttribute("role", "button");
+          row.setAttribute("tabindex", "0");
+
+          row.innerHTML = `
+            <div class="queue-index">${isCurrent ? "▶" : index + 1}</div>
+            <div class="queue-thumb-box">
+              <img src="${getThumbnailUrl(item.videoId)}" alt="" loading="lazy" />
+            </div>
+            <div class="queue-item-meta">
+              <div class="queue-item-title"></div>
+              <div class="queue-item-author"></div>
+            </div>
+            <div class="queue-item-actions">
+              <button type="button" class="q-act-btn move-up" title="上へ移動" aria-label="上へ移動" ${index === 0 ? "disabled" : ""}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="18 15 12 9 6 15"></polyline>
+                </svg>
+              </button>
+              <button type="button" class="q-act-btn move-down" title="下へ移動" aria-label="下へ移動" ${index === state.queue.length - 1 ? "disabled" : ""}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <button type="button" class="q-act-btn delete" title="削除" aria-label="削除">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          `;
+
+          // XSS対策のためテキストはtextContentで安全に設定
+          row.querySelector(".queue-item-title").textContent = item.title;
+          row.querySelector(".queue-item-author").textContent = item.author;
+
+          row.addEventListener("click", (e) => {
+            if (e.target.closest(".q-act-btn")) return;
+            selectAndPlayIndex(index, true);
+          });
+
+          row.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              selectAndPlayIndex(index, true);
+            }
+          });
+
+          row.querySelector(".move-up").addEventListener("click", (e) => {
+            e.stopPropagation();
+            moveQueueItem(index, -1);
+          });
+
+          row.querySelector(".move-down").addEventListener("click", (e) => {
+            e.stopPropagation();
+            moveQueueItem(index, 1);
+          });
+
+          row.querySelector(".delete").addEventListener("click", (e) => {
+            e.stopPropagation();
+            removeQueueItem(index);
+          });
+
+          fragment.appendChild(row);
+        });
+
+        dom.queueList.appendChild(fragment);
+      }
+
+      /* ------------------------------------------------------------------------
+         11. イベントリスナーの登録
+         ------------------------------------------------------------------------ */
+      function bindEvents() {
+        // URL入力処理
+        const handleInputAction = (playImmediately) => {
+          const videoId = parseYouTubeVideoId(dom.urlInput.value);
+          if (!videoId) {
+            showToast("有効なYouTube URLまたは11桁の動画IDを入力してください", "error");
+            dom.urlInput.focus();
+            return;
+          }
+          addTrack(videoId, playImmediately);
+          dom.urlInput.value = "";
+          dom.clearInputBtn.classList.remove("visible");
+        };
+
+        dom.playNowBtn.addEventListener("click", () => handleInputAction(true));
+        dom.addQueueBtn.addEventListener("click", () => handleInputAction(false));
+
+        dom.urlInput.addEventListener("input", () => {
+          dom.clearInputBtn.classList.toggle("visible", dom.urlInput.value.length > 0);
+        });
+
+        dom.urlInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            handleInputAction(!e.shiftKey);
+          }
+        });
+
+        dom.clearInputBtn.addEventListener("click", () => {
+          dom.urlInput.value = "";
+          dom.clearInputBtn.classList.remove("visible");
+          dom.urlInput.focus();
+        });
+
+        // サンプル曲読み込み
+        const loadSamples = () => {
+          const wasEmpty = state.queue.length === 0;
+          SAMPLE_TRACKS.forEach((s) => {
+            addTrack(s.videoId, false, { title: s.title, author: s.author });
+          });
+          if (wasEmpty && state.queue.length > 0) {
+            selectAndPlayIndex(0, true);
+          }
+          showToast("サンプル曲を追加しました");
+        };
+
+        dom.loadSamplesBtn.addEventListener("click", loadSamples);
+        dom.emptySampleBtn.addEventListener("click", loadSamples);
+
+        // テーマ切替
+        dom.themeToggleBtn.addEventListener("click", () => {
+          state.theme = state.theme === "light" ? "dark" : "light";
+          applyThemeUI();
+          saveState();
+        });
+
+        // 互換ホスト手動切替
+        dom.hostToggleBtn.addEventListener("click", () => {
+          state.useNoCookie = !state.useNoCookie;
+          state.retryCount = 0;
+          saveState();
+          updateHostToggleUI();
+          const current = getCurrentTrack();
+          if (current) {
+            loadTrackInPlayer(current.videoId, state.isPlaying);
+          }
+          showToast(
+            state.useNoCookie
+              ? "互換ホスト（youtube-nocookie.com）に切り替えました"
+              : "通常ホスト（youtube.com）に切り替えました"
+          );
+        });
+
+        // 基本再生コントロール
+        dom.playPauseBtn.addEventListener("click", togglePlayPause);
+        dom.prevBtn.addEventListener("click", playPrev);
+        dom.nextBtn.addEventListener("click", () => playNext(false));
+        dom.rewindBtn.addEventListener("click", () => seekRelative(-10));
+        dom.forwardBtn.addEventListener("click", () => seekRelative(10));
+
+        // シークバー操作
+        dom.seekSlider.addEventListener("input", () => {
+          isSeeking = true;
+          const val = parseFloat(dom.seekSlider.value);
+          dom.timeCurrent.textContent = formatTime(val);
+        });
+
+        dom.seekSlider.addEventListener("change", () => {
+          const val = parseFloat(dom.seekSlider.value);
+          if (ytPlayer && typeof ytPlayer.seekTo === "function") {
+            ytPlayer.seekTo(val, true);
+          }
+          isSeeking = false;
+        });
+
+        // 音量・ミュート
+        dom.volumeSlider.addEventListener("input", () => {
+          const val = parseInt(dom.volumeSlider.value, 10);
+          state.volume = val;
+          state.isMuted = val === 0;
+          if (ytPlayer) {
+            if (typeof ytPlayer.setVolume === "function") ytPlayer.setVolume(val);
+            if (typeof ytPlayer.unMute === "function" && val > 0) ytPlayer.unMute();
+          }
+          updateQueueToolsUI();
+          saveState();
+        });
+
+        dom.muteBtn.addEventListener("click", () => {
+          state.isMuted = !state.isMuted;
+          if (ytPlayer) {
+            if (state.isMuted && typeof ytPlayer.mute === "function") ytPlayer.mute();
+            if (!state.isMuted && typeof ytPlayer.unMute === "function") {
+              ytPlayer.unMute();
+              if (state.volume === 0) {
+                state.volume = 50;
+                ytPlayer.setVolume(50);
+              }
+            }
+          }
+          updateQueueToolsUI();
+          saveState();
+        });
+
+        // 再生速度
+        dom.speedBtn.addEventListener("click", cyclePlaybackRate);
+
+        // 音声のみモード & PiP
+        dom.audioOnlyBtn.addEventListener("click", toggleAudioOnlyMode);
+        dom.pipBtn.addEventListener("click", togglePictureInPicture);
+        dom.restorePipBtn.addEventListener("click", () => {
+          if (pipWindowRef && !pipWindowRef.closed) pipWindowRef.close();
+        });
+
+        // エラーフォールバックボタン
+        dom.fallbackPopupBtn.addEventListener("click", openFallbackPopup);
+        dom.fallbackNextBtn.addEventListener("click", () => playNext(false));
+
+        // キュー操作ツール
+        dom.shuffleBtn.addEventListener("click", () => {
+          state.isShuffle = !state.isShuffle;
+          updateQueueToolsUI();
+          saveState();
+          showToast(state.isShuffle ? "シャッフル再生: ON" : "シャッフル再生: OFF");
+        });
+
+        dom.loopBtn.addEventListener("click", () => {
+          state.isLoopAll = !state.isLoopAll;
+          updateQueueToolsUI();
+          saveState();
+          showToast(state.isLoopAll ? "全曲ループ再生: ON" : "全曲ループ再生: OFF");
+        });
+
+        dom.clearQueueBtn.addEventListener("click", handleClearQueue);
+
+        // キーボードショートカット（入力欄以外）
+        document.addEventListener("keydown", (e) => {
+          const tag = document.activeElement?.tagName;
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+          if (e.code === "Space") {
+            e.preventDefault();
+            togglePlayPause();
+          } else if (e.code === "ArrowLeft") {
+            e.preventDefault();
+            seekRelative(-10);
+          } else if (e.code === "ArrowRight") {
+            e.preventDefault();
+            seekRelative(10);
+          }
+        });
+      }
+
+      /* ------------------------------------------------------------------------
+         12. アプリケーション初期化
+         ------------------------------------------------------------------------ */
+      function init() {
+        loadState();
+        applyThemeUI();
+        updateHostToggleUI();
+        applyAudioOnlyUI();
+        updateQueueToolsUI();
+        renderQueue();
+        updateNowPlayingUI();
+        bindEvents();
+        initMediaSessionHandlers();
+        initYouTubeIframeAPI();
+
+        // 保存済みのキューが存在する場合、自動ロード（自動再生ブロック配慮のため待機ロード）
+        const initialTrack = getCurrentTrack();
+        if (initialTrack) {
+          dom.emptyOverlay.classList.remove("active");
+          loadTrackInPlayer(initialTrack.videoId, false);
+        }
+      }
+
+      window.addEventListener("DOMContentLoaded", init);
+    })();
+  </script>
+</body>
+</html>
