@@ -66,6 +66,21 @@
       ],
       "date": "2026-12-14",
       "published": true
+    },
+    {
+      "id": "youtube-queue-pip-player",
+      "name": "Youtube PiP　Player",
+      "description": "YouTubeプレイリスト＆PiPプレイヤー",
+      "category": "便利ツール",
+      "icon": "play",
+      "url": "./tools/youtube-queue-pip-player.html",
+      "tags": [
+        "Youtube",
+        "PiP",
+        "Player"
+      ],
+      "date": "2026-12-14",
+      "published": true
     }
   ]
 }
