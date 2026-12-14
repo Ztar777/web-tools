@@ -1,0 +1,86 @@
+{
+  "categories": {
+    "便利ツール": "box",
+    "計算ツール": "calc",
+    "テキスト・文字列": "text",
+    "画像・動画": "play",
+    "SNS": "user",
+    "ゲーム": "grid",
+    "プログラミング": "code",
+    "学習": "book",
+    "金融・節約": "cart",
+    "その他": "list"
+  },
+  "tools": [
+    {
+      "id": "character-counter.html",
+      "name": "文字数カウンター",
+      "description": "文章の文字数や行数を数えます。",
+      "category": "テキスト・文字列",
+      "icon": "text",
+      "url": "./tools/character-counter.html",
+      "tags": [
+        "文字数",
+        "文章",
+        "count"
+      ],
+      "date": "2026-12-13",
+      "published": true
+    },
+    {
+      "id": "il2cppstudio.html",
+      "name": "IL2CPP Studio",
+      "description": "Type description here",
+      "category": "便利ツール",
+      "icon": "code",
+      "url": "./tools/il2cppstudio.html",
+      "tags": [
+        "文章"
+      ],
+      "date": "2026-12-14",
+      "published": true
+    },
+    {
+      "id": "swift-drop",
+      "name": "Swift Drop",
+      "description": "クラウドへのアップロード不要。ブラウザだけでiPhone・Android・Windowsを直接つなぎ、大容量ファイルも最高速でやり取りできるP2Pダイレクト転送＆チャットアプリ。スマホの共有シートからの直接保存にも対応しています。",
+      "category": "便利ツール",
+      "icon": "user",
+      "url": "./tools/swift-drop.html",
+      "tags": [
+        "ファイル転送"
+      ],
+      "date": "2026-12-14",
+      "published": true
+    },
+    {
+      "id": "pet-sim99-flipper.html",
+      "name": "Pet Sim99 転売補助ツール",
+      "description": "Pet Simulator 99（PS99）専用の転売・取引補助ツー",
+      "category": "便利ツール",
+      "icon": "calc",
+      "url": "./tools/pet-sim99-flipper.html",
+      "tags": [
+        "Roblox",
+        "Pet sim"
+      ],
+      "date": "2026-12-14",
+      "published": true
+    },
+    {
+      "id": "youtube-queue-pip-player",
+      "name": "Youtube PiP　Player",
+      "description": "YouTubeプレイリスト＆PiPプレイヤー",
+      "category": "便利ツール",
+      "icon": "play",
+      "url": "./tools/youtube-queue-pip-player.html",
+      "tags": [
+        "Youtube",
+        "PiP",
+        "Player"
+      ],
+      "date": "2026-12-14",
+      "published": true
+    }
+  ]
+}
