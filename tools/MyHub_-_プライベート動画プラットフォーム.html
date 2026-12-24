@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyHub - Personal Offline Video Platform</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        hub: {
+                            bg: '#0b0b0b',
+                            surface: '#141414',
+                            card: '#1b1b1b',
+                            hover: '#262626',
+                            orange: '#ff9000',
+                            orangeHover: '#ffa31a',
+                            text: '#ffffff',
+                            muted: '#a3a3a3',
+                            border: '#2e2e2e'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Hiragino Kaku Gothic ProN', 'Meiryo', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* カスタムスクロールバーとユーティリティ */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0b0b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e2e2e;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #ff9000;
+        }
+
+        /* カスタムシークバーのスタイル */
+        .seek-bar-container:hover .seek-bar-track {
+            height: 6px;
+        }
+        .seek-bar-container:hover .seek-bar-thumb {
+            transform: translate(-50%, -50%) scale(1);
+        }
+        .seek-bar-thumb {
+            transform: translate(-50%, -50%) scale(0);
+            transition: transform 0.15s ease;
+        }
+
+        /* プレーヤーコントロールのフェード制御 */
+        .player-wrapper:hover .player-controls,
+        .player-wrapper.paused .player-controls,
+        .player-wrapper.controls-visible .player-controls {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .player-controls {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        /* 音量スライダーのカスタマイズ */
+        input[type="range"].hub-range {
+            -webkit-appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"].hub-range::-webkit-slider-runnable-track {
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.3);
+        }
+        input[type="range"].hub-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: #ff9000;
+            margin-top: -4px;
+        }
+    </style>
+</head>
+<body class="bg-hub-bg text-hub-text font-sans min-h-screen flex flex-col selection:bg-hub-orange selection:text-black">
+
+    <!-- ==================== ヘッダー ==================== -->
+    <header class="sticky top-0 z-40 bg-hub-surface border-b border-hub-border shadow-lg">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+            
+            <!-- ロゴエリア -->
+            <div class="flex items-center gap-3 shrink-0">
+                <button onclick="switchTab('home')" class="flex items-center text-2xl sm:text-3xl font-extrabold tracking-tight focus:outline-none group">
+                    <span class="text-white group-hover:text-gray-200 transition">My</span>
+                    <span class="bg-hub-orange text-black px-1.5 py-0.5 rounded-md ml-0.5 group-hover:bg-hub-orangeHover transition">Hub</span>
+                </button>
+                <span class="hidden lg:inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-neutral-800 text-neutral-400 border border-neutral-700">
+                    OFFLINE LOCAL
+                </span>
+            </div>
+
+            <!-- 検索バー -->
+            <div class="flex-1 max-w-xl mx-2">
+                <div class="relative flex items-center">
+                    <input type="text" id="searchInput" placeholder="ローカル動画を検索..." 
+                        class="w-full bg-hub-bg text-sm text-white placeholder-neutral-500 border border-hub-border rounded-full py-2 pl-4 pr-10 focus:outline-none focus:border-hub-orange transition">
+                    <button id="clearSearchBtn" class="hidden absolute right-9 text-neutral-400 hover:text-white p-1" title="クリア">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                    <div class="absolute right-3 text-neutral-400 pointer-events-none">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側アクションボタン群 -->
+            <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                
+                <!-- R18 ログイン状態切り替えボタン -->
+                <button id="r18ToggleBtn" onclick="handleR18Toggle()" 
+                    class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition bg-neutral-900 border-neutral-700 text-neutral-400 hover:text-white"
+                    title="18+ コンテンツ閲覧ログインの切り替え">
+                    <span id="r18BadgeText" class="px-1 rounded text-[10px] font-black bg-neutral-700 text-neutral-300">18+</span>
+                    <span id="r18StatusLabel" class="hidden sm:inline">未ログイン</span>
+                    <svg id="r18LockIcon" class="w-3.5 h-3.5 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                    </svg>
+                </button>
+
+                <!-- アップロードボタン -->
+                <button onclick="openUploadModal()" 
+                    class="flex items-center gap-1.5 bg-hub-orange hover:bg-hub-orangeHover text-black font-bold text-xs sm:text-sm px-3 sm:px-4 py-2 rounded-lg transition shadow-md">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    <span class="hidden sm:inline">アップロード</span>
+                </button>
+
+                <!-- セキュリティ/ロック設定ボタン -->
+                <button onclick="openSettingsModal()" 
+                    class="p-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-hub-border text-neutral-300 hover:text-hub-orange transition"
+                    title="パスワード設定・リセット・ロック管理">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== ナビゲーションタブ ==================== -->
+        <nav class="bg-hub-bg border-t border-hub-border overflow-x-auto">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 flex items-center gap-1 sm:gap-2 h-11 text-xs sm:text-sm font-bold whitespace-nowrap">
+                <button data-tab="home" onclick="switchTab('home')" class="nav-tab px-3 sm:px-4 h-full flex items-center gap-1.5 border-b-2 border-hub-orange text-white transition">
+                    <svg class="w-4 h-4 text-hub-orange" fill="currentColor" viewBox="0 0 20 20"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg>
+                    ホーム
+                </button>
+                <button data-tab="hot" onclick="switchTab('hot')" class="nav-tab px-3 sm:px-4 h-full flex items-center gap-1.5 border-b-2 border-transparent text-neutral-400 hover:text-white transition">
+                    <svg class="w-4 h-4 text-orange-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clip-rule="evenodd"/></svg>
+                    HOTビデオ
+                </button>
+                <button data-tab="new" onclick="switchTab('new')" class="nav-tab px-3 sm:px-4 h-full flex items-center gap-1.5 border-b-2 border-transparent text-neutral-400 hover:text-white transition">
+                    <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    新着ビデオ
+                </button>
+                <button data-tab="random" onclick="switchTab('random')" class="nav-tab px-3 sm:px-4 h-full flex items-center gap-1.5 border-b-2 border-transparent text-neutral-400 hover:text-white transition">
+                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    ランダムビデオ
+                </button>
+                <button data-tab="private" onclick="switchTab('private')" class="nav-tab px-3 sm:px-4 h-full flex items-center gap-1.5 border-b-2 border-transparent text-neutral-400 hover:text-white transition">
+                    <svg id="privateTabLockIcon" class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+                    プライベート
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- ==================== メインコンテンツ ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
+
+        <!-- 1. オリジナル動画プレーヤーセクション（動画選択時に展開） -->
+        <section id="playerSection" class="hidden mb-8">
+            <div class="flex items-center justify-between mb-3">
+                <button onclick="closePlayer()" class="flex items-center gap-1.5 text-sm text-neutral-400 hover:text-hub-orange transition font-medium">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                    一覧に戻る
+                </button>
+                <div class="flex items-center gap-2">
+                    <span id="playerBadgePrivate" class="hidden px-2 py-0.5 rounded text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40">🔒 プライベート</span>
+                    <span id="playerBadgeR18" class="hidden px-2 py-0.5 rounded text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40">18+ 制限コンテンツ</span>
+                </div>
+            </div>
+
+            <!-- プレーヤー本体コンテナ -->
+            <div id="playerContainer" class="w-full mx-auto transition-all duration-300">
+                <!-- オリジナルカスタムプレーヤーラッパー（純正controls完全不使用） -->
+                <div id="customPlayerWrapper" class="player-wrapper paused relative bg-black rounded-xl overflow-hidden border border-hub-border shadow-2xl select-none group aspect-video">
+                    
+                    <!-- 実際のHTML5 Video要素 (controls属性なし) -->
+                    <video id="mainVideoElement" class="w-full h-full object-contain cursor-pointer" playsinline></video>
+
+                    <!-- R18 未ログイン時のプレーヤー内ロックオーバーレイ -->
+                    <div id="playerR18LockOverlay" class="hidden absolute inset-0 z-30 bg-neutral-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+                        <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-rose-600/20 border-2 border-rose-500 text-rose-500 flex items-center justify-center mb-4 shadow-lg shadow-rose-950/50">
+                            <svg class="w-8 h-8 sm:w-10 sm:h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                            </svg>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded text-xs font-black bg-rose-600 text-white tracking-wider mb-3">18+ RESTRICTED</span>
+                        <h3 class="text-lg sm:text-2xl font-extrabold text-white mb-2">
+                            このコンテンツを視聴するにはログインしてください
+                        </h3>
+                        <p class="text-xs sm:text-sm text-neutral-400 max-w-md mb-6">
+                            この動画は18+制限対象に設定されています。パスワードを入力してログインするとロックが解除され視聴できます。
+                        </p>
+                        <button onclick="loginFromPlayerLock()" class="px-6 py-3 bg-hub-orange hover:bg-hub-orangeHover text-black font-extrabold rounded-xl text-sm sm:text-base transition shadow-lg flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
+                            ログインして視聴する
+                        </button>
+                    </div>
+
+                    <!-- 中央の大きな再生アイコンオーバーレイ（一時停止時や操作時） -->
+                    <div id="centerPlayOverlay" class="absolute inset-0 flex items-center justify-center bg-black/30 pointer-events-none transition-opacity duration-200">
+                        <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-hub-orange/90 text-black flex items-center justify-center shadow-lg transform transition group-hover:scale-105">
+                            <svg class="w-8 h-8 sm:w-10 sm:h-10 ml-1" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                        </div>
+                    </div>
+
+                    <!-- スキップフィードバック表示（-10s / +10s） -->
+                    <div id="skipFeedbackLeft" class="hidden absolute left-8 top-1/2 -translate-y-1/2 bg-black/75 text-white px-4 py-2 rounded-full font-bold text-sm pointer-events-none">
+                        ⏪ 10秒戻し
+                    </div>
+                    <div id="skipFeedbackRight" class="hidden absolute right-8 top-1/2 -translate-y-1/2 bg-black/75 text-white px-4 py-2 rounded-full font-bold text-sm pointer-events-none">
+                        10秒送り ⏩
+                    </div>
+
+                    <!-- カスタムコントロールバー（下部） -->
+                    <div id="playerControlsBar" class="player-controls absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-10 pb-3 px-3 sm:px-5 flex flex-col gap-2">
+                        
+                        <!-- カスタムシークバー -->
+                        <div id="seekBarContainer" class="seek-bar-container relative w-full h-4 flex items-center cursor-pointer group/seek">
+                            <!-- ホバー時間ツールチップ -->
+                            <div id="seekTooltip" class="hidden absolute -top-8 -translate-x-1/2 bg-neutral-900 text-white text-xs font-mono px-2 py-0.5 rounded border border-neutral-700 pointer-events-none">
+                                00:00
+                            </div>
+                            <!-- トラック背景 -->
+                            <div class="seek-bar-track relative w-full h-1 bg-white/25 rounded-full overflow-hidden transition-all">
+                                <!-- バッファバー -->
+                                <div id="bufferBar" class="absolute left-0 top-0 bottom-0 bg-white/30 w-0"></div>
+                                <!-- 再生進捗バー（オレンジ） -->
+                                <div id="progressBar" class="absolute left-0 top-0 bottom-0 bg-hub-orange w-0"></div>
+                            </div>
+                            <!-- つまみ（サム） -->
+                            <div id="seekThumb" class="seek-bar-thumb absolute top-1/2 left-0 w-3.5 h-3.5 bg-hub-orange rounded-full shadow-md pointer-events-none"></div>
+                        </div>
+
+                        <!-- ボタンコントロール行 -->
+                        <div class="flex items-center justify-between gap-2 text-white">
+                            <!-- 左側コントロール -->
+                            <div class="flex items-center gap-2 sm:gap-3">
+                                <!-- 再生/一時停止 -->
+                                <button id="btnPlayPause" class="p-1.5 hover:text-hub-orange transition focus:outline-none" title="再生/一時停止 (Space)">
+                                    <svg id="iconPlay" class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                                    <svg id="iconPause" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                                </button>
+
+                                <!-- 10秒戻し -->
+                                <button onclick="skipVideo(-10)" class="p-1.5 hover:text-hub-orange transition focus:outline-none" title="10秒戻す (←)">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.333 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z"/></svg>
+                                </button>
+
+                                <!-- 10秒送り -->
+                                <button onclick="skipVideo(10)" class="p-1.5 hover:text-hub-orange transition focus:outline-none" title="10秒進む (→)">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.933 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.333-4zM19.933 12.8a1 1 0 000-1.6l-5.333-4A1 1 0 0013 8v8a1 1 0 001.6.8l5.333-4z"/></svg>
+                                </button>
+
+                                <!-- 音量コントロール -->
+                                <div class="flex items-center gap-1.5 group/vol">
+                                    <button id="btnMute" class="p-1.5 hover:text-hub-orange transition focus:outline-none" title="ミュート (M)">
+                                        <svg id="iconVolHigh" class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM14.657 2.929a1 1 0 011.414 0A9.972 9.972 0 0119 10a9.972 9.972 0 01-2.929 7.071 1 1 0 01-1.414-1.414A7.971 7.971 0 0017 10c0-2.21-.894-4.208-2.343-5.657a1 1 0 010-1.414zm-2.829 2.828a1 1 0 011.415 0A5.983 5.983 0 0115 10a5.984 5.984 0 01-1.757 4.243 1 1 0 01-1.415-1.415A3.984 3.984 0 0013 10a3.983 3.983 0 00-1.172-2.828 1 1 0 010-1.415z" clip-rule="evenodd"/></svg>
+                                        <svg id="iconVolMute" class="w-5 h-5 hidden text-rose-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM12.293 7.293a1 1 0 011.414 0L15 8.586l1.293-1.293a1 1 0 111.414 1.414L16.414 10l1.293 1.293a1 1 0 01-1.414 1.414L15 11.414l-1.293 1.293a1 1 0 01-1.414-1.414L13.586 10l-1.293-1.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                                    </button>
+                                    <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="1" class="hub-range w-16 sm:w-20">
+                                </div>
+
+                                <!-- 時間表示 -->
+                                <div class="text-xs font-mono text-neutral-300 ml-1">
+                                    <span id="timeCurrent">00:00</span>
+                                    <span class="text-neutral-500 mx-0.5">/</span>
+                                    <span id="timeTotal">00:00</span>
+                                </div>
+                            </div>
+
+                            <!-- 右側コントロール -->
+                            <div class="flex items-center gap-1.5 sm:gap-3">
+                                <!-- 再生速度変更 -->
+                                <button id="btnSpeed" onclick="cyclePlaybackSpeed()" class="px-2 py-0.5 rounded bg-white/10 hover:bg-hub-orange hover:text-black text-xs font-bold transition" title="再生速度変更">
+                                    1.0x
+                                </button>
+
+                                <!-- ピクチャーインピクチャー -->
+                                <button onclick="togglePiP()" class="hidden sm:block p-1.5 hover:text-hub-orange transition focus:outline-none" title="ピクチャーインピクチャー">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                </button>
+
+                                <!-- シアターモード -->
+                                <button onclick="toggleTheaterMode()" class="hidden md:block p-1.5 hover:text-hub-orange transition focus:outline-none" title="シアターモード">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 18h16M4 6v12M20 6v12"/></svg>
+                                </button>
+
+                                <!-- フルスクリーン -->
+                                <button onclick="toggleFullscreen()" class="p-1.5 hover:text-hub-orange transition focus:outline-none" title="フルスクリーン (F)">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 動画メタ情報＆アクションバー -->
+                <div class="mt-4 bg-hub-surface border border-hub-border rounded-xl p-4 sm:p-5">
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                        <div>
+                            <h1 id="playerVideoTitle" class="text-lg sm:text-2xl font-bold text-white leading-snug">動画タイトル</h1>
+                            <div class="flex flex-wrap items-center gap-3 mt-2 text-xs sm:text-sm text-neutral-400">
+                                <span id="playerVideoViews" class="font-medium text-neutral-300">0 回視聴</span>
+                                <span>•</span>
+                                <span id="playerVideoDate">2026/11/29</span>
+                                <span>•</span>
+                                <span id="playerVideoCategory" class="px-2 py-0.5 rounded bg-neutral-800 text-hub-orange font-semibold">マイビデオ</span>
+                            </div>
+                        </div>
+
+                        <!-- 高評価・削除ボタン -->
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button id="btnLikeVideo" onclick="likeCurrentVideo()" class="flex items-center gap-2 px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-semibold text-sm transition border border-neutral-700">
+                                <svg class="w-4 h-4 text-hub-orange" fill="currentColor" viewBox="0 0 20 20"><path d="M2 10.5a1.5 1.5 0 113 0v6a1.5 1.5 0 01-3 0v-6zM6 10.333v5.43a2 2 0 001.106 1.79l.05.025A4 4 0 008.943 18h5.416a2 2 0 001.962-1.608l1.2-6A2 2 0 0015.56 8H12V4a2 2 0 00-2-2 1 1 0 00-1 1v.667a4 4 0 01-.8 2.4L6.8 7.933a4 4 0 00-.8 2.4z"/></svg>
+                                <span id="playerVideoLikes">0</span>
+                            </button>
+
+                            <button onclick="confirmDeleteCurrentVideo()" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-950/50 hover:bg-rose-900/70 text-rose-400 border border-rose-800/50 text-sm font-medium transition" title="この動画を削除">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                <span class="hidden sm:inline">削除</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. プライベート認証ロック画面（プライベートタブ未認証時に表示） -->
+        <section id="privateLockScreen" class="hidden py-16 px-4">
+            <div class="max-w-md mx-auto bg-hub-surface border border-hub-border rounded-2xl p-8 text-center shadow-2xl">
+                <div class="w-16 h-16 bg-amber-500/10 border border-amber-500/30 text-hub-orange rounded-full flex items-center justify-center mx-auto mb-5">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                </div>
+                <h2 class="text-xl font-bold text-white mb-2">プライベートエリアはロックされています</h2>
+                <p class="text-sm text-neutral-400 mb-6">
+                    プライベートアップロードされた動画を閲覧するには、認証パスワードを入力してください。
+                </p>
+                <button onclick="requestAuth('private')" class="w-full py-3 bg-hub-orange hover:bg-hub-orangeHover text-black font-bold rounded-xl transition shadow-lg">
+                    パスワードを入力してロック解除
+                </button>
+                <p class="text-xs text-neutral-500 mt-4">初期パスワード: <code class="text-neutral-300 bg-neutral-800 px-1.5 py-0.5 rounded">1234</code></p>
+            </div>
+        </section>
+
+        <!-- 3. ビデオ一覧セクション -->
+        <section id="videoListSection">
+            <!-- セクションヘッダー＆アクション -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <div class="flex items-center gap-2.5">
+                    <h2 id="sectionHeading" class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">おすすめのビデオ</h2>
+                    <span id="videoCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-neutral-800 text-neutral-300 border border-neutral-700">0本</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- ランダム再生ボタン -->
+                    <button onclick="playRandomVideo()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs sm:text-sm font-semibold text-emerald-400 border border-neutral-700 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        ランダムに1本再生
+                    </button>
+
+                    <!-- テスト用デモ動画生成ボタン -->
+                    <button onclick="generateDemoVideos()" id="btnGenerateDemo" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs sm:text-sm font-semibold text-neutral-300 border border-neutral-700 transition" title="手元に動画がない場合にテスト用のローカル映像を自動生成します">
+                        <svg class="w-4 h-4 text-hub-orange" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                        デモ動画を生成
+                    </button>
+                </div>
+            </div>
+
+            <!-- ビデオグリッド -->
+            <div id="videoGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                <!-- JavaScriptで動的にカードが挿入されます -->
+            </div>
+
+            <!-- 空状態メッセージ -->
+            <div id="emptyState" class="hidden py-16 text-center bg-hub-surface/50 border border-dashed border-hub-border rounded-2xl">
+                <svg class="w-14 h-14 text-neutral-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                <h3 class="text-lg font-bold text-neutral-300 mb-1">表示できる動画がありません</h3>
+                <p class="text-sm text-neutral-500 max-w-md mx-auto mb-5">
+                    右上の「アップロード」ボタンから自分の動画ファイルを追加するか、「デモ動画を生成」ボタンで動作を試すことができます。
+                </p>
+                <div class="flex items-center justify-center gap-3">
+                    <button onclick="openUploadModal()" class="px-4 py-2 bg-hub-orange hover:bg-hub-orangeHover text-black font-bold rounded-lg text-sm transition">
+                        動画をアップロード
+                    </button>
+                    <button onclick="generateDemoVideos()" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white font-semibold rounded-lg text-sm border border-neutral-700 transition">
+                        デモ動画を生成
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== フッター ==================== -->
+    <footer class="bg-hub-surface border-t border-hub-border py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
+            <div class="flex items-center gap-2">
+                <span class="font-extrabold text-white text-sm">My<span class="bg-hub-orange text-black px-1 rounded ml-0.5">Hub</span></span>
+                <span>© 2026 Personal Offline Video Platform. All data stays locally in your browser.</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="flex items-center gap-1 text-emerald-500">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    完全オフライン動作（外部通信ゼロ）
+                </span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==================== モーダル1: アップロードモーダル ==================== -->
+    <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-hub-surface border border-hub-border rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+            <div class="px-6 py-4 border-b border-hub-border flex items-center justify-between">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-hub-orange"></span>
+                    ローカル動画をアップロード
+                </h3>
+                <button onclick="closeUploadModal()" class="text-neutral-400 hover:text-white p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="uploadForm" class="p-6 space-y-4">
+                <!-- ファイルドロップエリア -->
+                <div id="dropZone" class="border-2 border-dashed border-neutral-700 hover:border-hub-orange rounded-xl p-6 text-center cursor-pointer transition bg-hub-bg/50">
+                    <input type="file" id="videoFileInput" accept="video/*" class="hidden" required>
+                    <svg class="w-10 h-10 text-hub-orange mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                    <p id="selectedFileName" class="text-sm font-semibold text-white">クリックして動画ファイルを選択、またはドロップ</p>
+                    <p class="text-xs text-neutral-500 mt-1">MP4, WebM, MOV 対応（ブラウザ内のIndexedDBに保存されます）</p>
+                </div>
+
+                <!-- タイトル入力 -->
+                <div>
+                    <label class="block text-xs font-bold text-neutral-400 uppercase mb-1.5">動画タイトル</label>
+                    <input type="text" id="videoTitleInput" placeholder="タイトルを入力（空欄の場合はファイル名を使用）" 
+                        class="w-full bg-hub-bg border border-hub-border rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-hub-orange">
+                </div>
+
+                <!-- カテゴリ選択 -->
+                <div>
+                    <label class="block text-xs font-bold text-neutral-400 uppercase mb-1.5">カテゴリ / タグ</label>
+                    <select id="videoCategoryInput" class="w-full bg-hub-bg border border-hub-border rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-hub-orange">
+                        <option value="マイコレクション">マイコレクション</option>
+                        <option value="お気に入り">お気に入り</option>
+                        <option value="エンタメ">エンタメ</option>
+                        <option value="Vlog・日常">Vlog・日常</option>
+                        <option value="シークレット">シークレット</option>
+                    </select>
+                </div>
+
+                <!-- プライバシー＆R18 オプション -->
+                <div class="space-y-2.5 pt-1">
+                    <!-- プライベート設定 -->
+                    <label class="flex items-start gap-3 p-3 rounded-xl bg-hub-bg border border-hub-border cursor-pointer hover:border-amber-500/50 transition">
+                        <input type="checkbox" id="videoPrivateCheck" class="mt-0.5 w-4 h-4 accent-hub-orange rounded">
+                        <div>
+                            <div class="text-sm font-bold text-white flex items-center gap-1.5">
+                                🔒 プライベートアップロードにする
+                            </div>
+                            <p class="text-xs text-neutral-400">通常のホーム画面には表示されず、パスワード認証が必要な「プライベート」タブに格納されます。</p>
+                        </div>
+                    </label>
+
+                    <!-- R18 設定 -->
+                    <label class="flex items-start gap-3 p-3 rounded-xl bg-hub-bg border border-hub-border cursor-pointer hover:border-rose-500/50 transition">
+                        <input type="checkbox" id="videoR18Check" class="mt-0.5 w-4 h-4 accent-rose-500 rounded">
+                        <div>
+                            <div class="text-sm font-bold text-white flex items-center gap-1.5">
+                                <span class="px-1.5 py-0.2 rounded text-[10px] font-black bg-rose-600 text-white">18+</span>
+                                R18（年齢制限コンテンツ）対象にする
+                            </div>
+                            <p class="text-xs text-neutral-400">未ログイン時はサムネイルが隠され、視聴するにはパスワードによるログインが必要になります。</p>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- 送信ボタン -->
+                <div class="pt-2 flex items-center justify-end gap-3">
+                    <button type="button" onclick="closeUploadModal()" class="px-4 py-2.5 rounded-lg text-sm font-semibold text-neutral-400 hover:text-white transition">
+                        キャンセル
+                    </button>
+                    <button type="submit" id="submitUploadBtn" class="px-6 py-2.5 rounded-lg bg-hub-orange hover:bg-hub-orangeHover text-black font-bold text-sm transition shadow-lg flex items-center gap-2">
+                        <span>保存して公開</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== モーダル2: パスワード認証モーダル ==================== -->
+    <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-hub-surface border border-hub-border rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="authModalTitle" class="text-lg font-bold text-white flex items-center gap-2">
+                    <svg class="w-5 h-5 text-hub-orange" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    認証が必要です
+                </h3>
+                <button onclick="closeAuthModal()" class="text-neutral-400 hover:text-white">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            
+            <p id="authModalDesc" class="text-xs text-neutral-400 mb-4">
+                続行するにはマスターパスワードを入力してください。
+            </p>
+
+            <form id="authForm" class="space-y-4">
+                <div>
+                    <input type="password" id="authPasswordInput" placeholder="パスワードを入力..." required
+                        class="w-full bg-hub-bg border border-hub-border rounded-xl px-4 py-3 text-center text-lg tracking-widest text-white focus:outline-none focus:border-hub-orange">
+                    <p id="authErrorMsg" class="hidden text-xs text-rose-500 font-semibold mt-1.5 text-center">パスワードが正しくありません</p>
+                </div>
+
+                <button type="submit" class="w-full py-2.5 bg-hub-orange hover:bg-hub-orangeHover text-black font-bold rounded-xl transition">
+                    ロック解除 / ログイン
+                </button>
+            </form>
+
+            <!-- パスワードを忘れた場合のリセットエリア -->
+            <div class="mt-4 pt-3 border-t border-hub-border text-center">
+                <button type="button" onclick="toggleAuthResetConfirm(true)" id="btnShowAuthReset" class="text-xs text-neutral-400 hover:text-hub-orange underline transition">
+                    パスワードを忘れた場合（初期化）
+                </button>
+
+                <!-- インラインリセット確認ボックス -->
+                <div id="authResetConfirmBox" class="hidden mt-2 p-3 rounded-xl bg-neutral-900 border border-rose-500/40 text-left">
+                    <p class="text-xs text-neutral-300 mb-2.5">
+                        パスワードを初期値（<code class="text-hub-orange font-bold">1234</code>）にリセットしますか？
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="executePasswordReset()" class="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">
+                            リセットする
+                        </button>
+                        <button type="button" onclick="toggleAuthResetConfirm(false)" class="flex-1 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold transition">
+                            キャンセル
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== モーダル3: セキュリティ・パスワード設定モーダル ==================== -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-hub-surface border border-hub-border rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-hub-border">
+                <h3 class="text-lg font-bold text-white">セキュリティ＆ロック設定</h3>
+                <button onclick="closeSettingsModal()" class="text-neutral-400 hover:text-white">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- 現在の認証ステータス -->
+            <div class="bg-hub-bg border border-hub-border rounded-xl p-4 mb-5 space-y-2.5">
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-neutral-400">プライベートエリア認証:</span>
+                    <span id="settingPrivateStatus" class="font-bold text-rose-400">ロック中</span>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-neutral-400">18+ 制限コンテンツ:</span>
+                    <span id="settingR18Status" class="font-bold text-neutral-400">未ログイン (ロック中)</span>
+                </div>
+                <button onclick="lockAllSessions()" class="w-full mt-2 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs font-bold text-amber-400 border border-neutral-700 transition">
+                    🔒 今すぐすべてを再ロック（ログアウト）する
+                </button>
+            </div>
+
+            <!-- パスワード変更フォーム -->
+            <form id="changePasswordForm" class="space-y-3">
+                <h4 class="text-xs font-bold text-neutral-400 uppercase">マスターパスワードの変更</h4>
+                <div>
+                    <input type="password" id="currentPwdInput" placeholder="現在のパスワード（初期値: 1234）" required
+                        class="w-full bg-hub-bg border border-hub-border rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-hub-orange">
+                </div>
+                <div>
+                    <input type="password" id="newPwdInput" placeholder="新しいパスワード（4文字以上）" minlength="4" required
+                        class="w-full bg-hub-bg border border-hub-border rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-hub-orange">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-hub-orange hover:bg-hub-orangeHover text-black font-bold rounded-lg text-sm transition">
+                    パスワードを更新
+                </button>
+            </form>
+
+            <!-- パスワードリセット機能（設定画面内） -->
+            <div class="mt-5 pt-4 border-t border-hub-border">
+                <div id="settingsResetTrigger" class="flex items-center justify-between">
+                    <span class="text-xs text-neutral-400">パスワードを忘れた場合:</span>
+                    <button type="button" onclick="toggleSettingsResetConfirm(true)" class="text-xs font-bold text-rose-400 hover:text-rose-300 underline transition">
+                        初期値 (1234) にリセット
+                    </button>
+                </div>
+
+                <div id="settingsResetConfirmBox" class="hidden p-3 rounded-xl bg-neutral-900 border border-rose-500/40">
+                    <p class="text-xs text-neutral-300 mb-2.5">
+                        本当にマスターパスワードを初期値（<code class="text-hub-orange font-bold">1234</code>）に戻しますか？
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="executePasswordReset()" class="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">
+                            はい、リセットする
+                        </button>
+                        <button type="button" onclick="toggleSettingsResetConfirm(false)" class="flex-1 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold transition">
+                            キャンセル
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== モーダル4: 削除確認ダイアログ ==================== -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-hub-surface border border-hub-border rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-1">動画を削除しますか？</h3>
+            <p class="text-xs text-neutral-400 mb-5">ブラウザのローカルストレージから完全に削除され、元に戻すことはできません。</p>
+            <div class="flex items-center gap-3">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-sm font-semibold text-white transition">
+                    キャンセル
+                </button>
+                <button id="btnConfirmDelete" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold text-white transition">
+                    削除する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== トースト通知 ==================== -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== JavaScript アプリケーションロジック ==================== -->
+    <script>
+        /**
+         * MyHub - 完全オフライン動画プラットフォーム
+         * すべての動画データ（Blob）、サムネイル、メタ情報はブラウザ内の IndexedDB に保存され、
+         * 外部サーバーや外部APIには一切送信されません。
+         */
+
+        // ==========================================
+        // 1. アプリケーション状態管理
+        // ==========================================
+        const APP_STATE = {
+            currentTab: 'home',         // 'home' | 'hot' | 'new' | 'random' | 'private'
+            searchQuery: '',
+            isPrivateUnlocked: false,   // プライベートタブの認証状態
+            isR18Enabled: false,        // 18+ コンテンツのログイン状態
+            pendingAuthAction: null,    // 'private' | 'r18'
+            pendingVideoIdAfterAuth: null, // ログイン完了後にそのまま再生する動画ID
+            videos: [],                 // メモリ上のメタデータキャッシュ
+            currentVideoId: null,       // 現在選択・再生中の動画ID
+            currentObjectUrl: null,     // 再生中のBlob URL（メモリ解放管理用）
+            isTheaterMode: false,
+            playbackSpeeds: [0.5, 1.0, 1.25, 1.5, 2.0],
+            currentSpeedIdx: 1,
+            randomSeedOrder: [],        // ランダムタブ用のシャッフルID配列
+            r18MaskStyles: {}           // 動画IDごとのR18マスク種類 ('blur' | 'black')
+        };
+
+        // パスワード管理（localStorage使用・初期値 '1234'）
+        const STORAGE_PWD_KEY = 'myhub_master_password_v1';
+        function getMasterPassword() {
+            return localStorage.getItem(STORAGE_PWD_KEY) || '1234';
+        }
+        function setMasterPassword(newPwd) {
+            localStorage.setItem(STORAGE_PWD_KEY, newPwd);
+        }
+        function resetMasterPasswordToDefault() {
+            localStorage.removeItem(STORAGE_PWD_KEY);
+        }
+
+        // 動画IDごとに「ぼかし」か「真っ黒」をランダムに割り当てて保持
+        function getR18MaskType(videoId) {
+            if (!APP_STATE.r18MaskStyles[videoId]) {
+                APP_STATE.r18MaskStyles[videoId] = Math.random() < 0.5 ? 'blur' : 'black';
+            }
+            return APP_STATE.r18MaskStyles[videoId];
+        }
+
+        // ==========================================
+        // 2. IndexedDB ローカルデータベース操作
+        // ==========================================
+        const DB_NAME = 'MyHubOfflineVideoDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'videos';
+        let dbInstance = null;
+
+        function initDatabase() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                        store.createIndex('createdAt', 'createdAt', { unique: false });
+                        store.createIndex('views', 'views', { unique: false });
+                    }
+                };
+
+                request.onsuccess = (event) => {
+                    dbInstance = event.target.result;
+                    resolve(dbInstance);
+                };
+
+                request.onerror = (event) => {
+                    console.error('IndexedDB Error:', event.target.error);
+                    showToast('ローカルデータベースの初期化に失敗しました', 'error');
+                    reject(event.target.error);
+                };
+            });
+        }
+
+        // 動画の保存
+        function saveVideoToDB(videoRecord) {
+            return new Promise((resolve, reject) => {
+                const tx = dbInstance.transaction([STORE_NAME], 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.put(videoRecord);
+                req.onsuccess = () => resolve(videoRecord);
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        // 全動画メタデータの読み込み
+        function loadAllVideosFromDB() {
+            return new Promise((resolve, reject) => {
+                const tx = dbInstance.transaction([STORE_NAME], 'readonly');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.getAll();
+                req.onsuccess = () => {
+                    const records = req.result || [];
+                    APP_STATE.videos = records.map(r => ({
+                        id: r.id,
+                        title: r.title,
+                        category: r.category,
+                        thumbnail: r.thumbnail,
+                        duration: r.duration,
+                        views: r.views || 0,
+                        likes: r.likes || 0,
+                        isPrivate: Boolean(r.isPrivate),
+                        isR18: Boolean(r.isR18),
+                        createdAt: r.createdAt
+                    }));
+                    resolve(APP_STATE.videos);
+                };
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        // 特定の動画レコード（Blob含む）を取得
+        function getVideoRecordById(id) {
+            return new Promise((resolve, reject) => {
+                const tx = dbInstance.transaction([STORE_NAME], 'readonly');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.get(id);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        // 動画の削除
+        function deleteVideoFromDB(id) {
+            return new Promise((resolve, reject) => {
+                const tx = dbInstance.transaction([STORE_NAME], 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.delete(id);
+                req.onsuccess = () => resolve();
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        // ==========================================
+        // 3. サムネイル＆再生時間 自動抽出ユーティリティ
+        // ==========================================
+        function extractVideoMetadata(fileBlob) {
+            return new Promise((resolve) => {
+                const tempVideo = document.createElement('video');
+                const url = URL.createObjectURL(fileBlob);
+                tempVideo.preload = 'metadata';
+                tempVideo.muted = true;
+                tempVideo.playsInline = true;
+                tempVideo.src = url;
+
+                let resolved = false;
+                const cleanupAndResolve = (duration, thumbnail) => {
+                    if (resolved) return;
+                    resolved = true;
+                    URL.revokeObjectURL(url);
+                    resolve({ duration, thumbnail });
+                };
+
+                tempVideo.onloadedmetadata = () => {
+                    const duration = isFinite(tempVideo.duration) ? tempVideo.duration : 0;
+                    const seekTime = duration > 2 ? Math.min(duration * 0.25, 5) : 0.1;
+                    tempVideo.currentTime = seekTime;
+                };
+
+                tempVideo.onseeked = () => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = 480;
+                        canvas.height = 270;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(tempVideo, 0, 0, canvas.width, canvas.height);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                        cleanupAndResolve(tempVideo.duration || 0, dataUrl);
+                    } catch (err) {
+                        cleanupAndResolve(tempVideo.duration || 0, generateFallbackThumbnail('VIDEO'));
+                    }
+                };
+
+                tempVideo.onerror = () => {
+                    cleanupAndResolve(0, generateFallbackThumbnail('LOCAL VIDEO'));
+                };
+
+                setTimeout(() => {
+                    cleanupAndResolve(tempVideo.duration || 0, generateFallbackThumbnail('MYHUB VIDEO'));
+                }, 3000);
+            });
+        }
+
+        function generateFallbackThumbnail(label) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 480;
+            canvas.height = 270;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, 480, 270);
+            ctx.fillStyle = '#ff9000';
+            ctx.font = 'bold 28px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, 240, 145);
+            return canvas.toDataURL('image/jpeg', 0.8);
+        }
+
+        // ==========================================
+        // 4. テスト用デモ動画のローカル自動生成機能
+        // ==========================================
+        async function generateDemoVideos() {
+            const btn = document.getElementById('btnGenerateDemo');
+            btn.disabled = true;
+            btn.innerHTML = `<span class="animate-spin inline-block w-4 h-4 border-2 border-hub-orange border-t-transparent rounded-full"></span> 生成中...`;
+
+            try {
+                const samples = [
+                    { title: '【4K】深夜のネオン・ドライブ記録 #01', category: 'Vlog・日常', views: 1420, likes: 128, isPrivate: false, isR18: false, color1: '#ff9000', color2: '#1e1b4b' },
+                    { title: 'スタジオセッション・メイキング映像（高画質版）', category: 'エンタメ', views: 8930, likes: 742, isPrivate: false, isR18: false, color1: '#ec4899', color2: '#171717' },
+                    { title: '【限定公開】プライベート・アーカイブ映像', category: 'シークレット', views: 45, likes: 12, isPrivate: true, isR18: false, color1: '#f59e0b', color2: '#0f172a' },
+                    { title: '【18+制限】大人向けナイト・ラウンジ特別編 Vol.1', category: 'マイコレクション', views: 3210, likes: 410, isPrivate: false, isR18: true, color1: '#e11d48', color2: '#18181b' },
+                    { title: '【18+制限】ミッドナイト・シークレットステージ Vol.2', category: 'マイコレクション', views: 5120, likes: 620, isPrivate: false, isR18: true, color1: '#be123c', color2: '#09090b' }
+                ];
+
+                for (let i = 0; i < samples.length; i++) {
+                    const s = samples[i];
+                    const blob = await createSyntheticWebMBlob(s.title, s.color1, s.color2);
+                    const meta = await extractVideoMetadata(blob);
+                    
+                    const record = {
+                        id: 'demo_' + Date.now() + '_' + i,
+                        title: s.title,
+                        category: s.category,
+                        blob: blob,
+                        thumbnail: meta.thumbnail,
+                        duration: meta.duration || 5,
+                        views: s.views,
+                        likes: s.likes,
+                        isPrivate: s.isPrivate,
+                        isR18: s.isR18,
+                        createdAt: Date.now() - (i * 3600 * 1000)
+                    };
+                    await saveVideoToDB(record);
+                }
+
+                await loadAllVideosFromDB();
+                renderVideoGrid();
+                showToast('デモ動画5本をローカルDBに生成しました！（プライベート・18+含む）', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('デモ動画の生成中にエラーが発生しました', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<svg class="w-4 h-4 text-hub-orange" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg> デモ動画を生成`;
+            }
+        }
+
+        function createSyntheticWebMBlob(titleText, accentColor, bgColor) {
+            return new Promise((resolve) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 640;
+                canvas.height = 360;
+                const ctx = canvas.getContext('2d');
+
+                const stream = canvas.captureStream(30);
+                const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') 
+                    ? 'video/webm;codecs=vp9' 
+                    : 'video/webm';
+                const recorder = new MediaRecorder(stream, { mimeType });
+                const chunks = [];
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) chunks.push(e.data);
+                };
+
+                recorder.onstop = () => {
+                    const blob = new Blob(chunks, { type: 'video/webm' });
+                    resolve(blob);
+                };
+
+                let frame = 0;
+                const totalFrames = 90;
+                recorder.start();
+
+                const interval = setInterval(() => {
+                    const grad = ctx.createLinearGradient(0, 0, 640, 360);
+                    grad.addColorStop(0, bgColor);
+                    grad.addColorStop(1, '#09090b');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, 640, 360);
+
+                    for (let j = 0; j < 6; j++) {
+                        const x = 320 + Math.cos((frame * 0.05) + j) * (120 + j * 15);
+                        const y = 180 + Math.sin((frame * 0.07) + j * 1.5) * 70;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 25 + j * 4, 0, Math.PI * 2);
+                        ctx.fillStyle = accentColor + '33';
+                        ctx.fill();
+                    }
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 26px sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText('My', 36, 52);
+                    ctx.fillStyle = '#ff9000';
+                    ctx.fillRect(76, 28, 56, 32);
+                    ctx.fillStyle = '#000000';
+                    ctx.fillText('Hub', 80, 52);
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 20px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(titleText.slice(0, 28), 320, 185);
+
+                    ctx.fillStyle = accentColor;
+                    ctx.font = 'bold 14px monospace';
+                    ctx.fillText(`LOCAL STREAM • FRAME ${String(frame).padStart(3, '0')} / ${totalFrames}`, 320, 220);
+
+                    frame++;
+                    if (frame >= totalFrames) {
+                        clearInterval(interval);
+                        recorder.stop();
+                    }
+                }, 33);
+            });
+        }
+
+        // ==========================================
+        // 5. タブ切り替え・フィルタリング・表示ロジック
+        // ==========================================
+        function switchTab(tabName) {
+            APP_STATE.currentTab = tabName;
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                const isTarget = btn.dataset.tab === tabName;
+                if (isTarget) {
+                    btn.classList.add('border-hub-orange', 'text-white');
+                    btn.classList.remove('border-transparent', 'text-neutral-400');
+                } else {
+                    btn.classList.remove('border-hub-orange', 'text-white');
+                    btn.classList.add('border-transparent', 'text-neutral-400');
+                }
+            });
+
+            if (tabName === 'random') {
+                shuffleRandomOrder();
+            }
+
+            if (tabName === 'private' && !APP_STATE.isPrivateUnlocked) {
+                document.getElementById('videoListSection').classList.add('hidden');
+                document.getElementById('privateLockScreen').classList.remove('hidden');
+                return;
+            } else {
+                document.getElementById('privateLockScreen').classList.add('hidden');
+                document.getElementById('videoListSection').classList.remove('hidden');
+            }
+
+            renderVideoGrid();
+        }
+
+        function shuffleRandomOrder() {
+            const ids = APP_STATE.videos.map(v => v.id);
+            for (let i = ids.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [ids[i], ids[j]] = [ids[j], ids[i]];
+            }
+            APP_STATE.randomSeedOrder = ids;
+        }
+
+        function getFilteredVideos() {
+            let list = [...APP_STATE.videos];
+
+            // 1. プライベート動画のフィルタリング
+            if (APP_STATE.currentTab === 'private') {
+                list = list.filter(v => v.isPrivate);
+            } else {
+                // 通常タブではプライベート動画を隠す
+                list = list.filter(v => !v.isPrivate);
+            }
+
+            // ※ R18動画は未ログインでも一覧から除外せず常に表示する（サムネイル側でぼかし/黒塗りマスク処理）
+
+            // 2. 検索クエリフィルタ
+            if (APP_STATE.searchQuery.trim() !== '') {
+                const q = APP_STATE.searchQuery.toLowerCase();
+                list = list.filter(v => 
+                    v.title.toLowerCase().includes(q) || 
+                    v.category.toLowerCase().includes(q)
+                );
+            }
+
+            // 3. タブ別の並び替え
+            switch (APP_STATE.currentTab) {
+                case 'hot':
+                    list.sort((a, b) => (b.views + b.likes * 10) - (a.views + a.likes * 10));
+                    break;
+                case 'new':
+                    list.sort((a, b) => b.createdAt - a.createdAt);
+                    break;
+                case 'random':
+                    list.sort((a, b) => APP_STATE.randomSeedOrder.indexOf(a.id) - APP_STATE.randomSeedOrder.indexOf(b.id));
+                    break;
+                case 'private':
+                case 'home':
+                default:
+                    list.sort((a, b) => b.createdAt - a.createdAt);
+                    break;
+            }
+
+            return list;
+        }
+
+        function renderVideoGrid() {
+            const grid = document.getElementById('videoGrid');
+            const emptyState = document.getElementById('emptyState');
+            const heading = document.getElementById('sectionHeading');
+            const countBadge = document.getElementById('videoCountBadge');
+
+            const titles = {
+                home: 'おすすめのビデオ',
+                hot: '🔥 HOTビデオ（急上昇・人気）',
+                new: '🆕 新着アップロードビデオ',
+                random: '🎲 ランダムピックアップ',
+                private: '🔒 プライベート保管庫'
+            };
+            heading.textContent = titles[APP_STATE.currentTab] || 'ビデオ一覧';
+
+            const filtered = getFilteredVideos();
+            countBadge.textContent = `${filtered.length}本`;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map((video, index) => {
+                const isHot = APP_STATE.currentTab === 'hot' && index < 3;
+                const isR18Locked = video.isR18 && !APP_STATE.isR18Enabled;
+                const maskType = isR18Locked ? getR18MaskType(video.id) : null;
+
+                // サムネイルのHTML構築（R18未ログイン時はぼかし or 真っ黒のランダムマスク）
+                let thumbnailHtml = '';
+                if (isR18Locked && maskType === 'black') {
+                    thumbnailHtml = `
+                        <div class="w-full h-full bg-black flex flex-col items-center justify-center p-3 text-center">
+                            <div class="w-10 h-10 rounded-full bg-neutral-900 border border-rose-500/40 text-rose-500 flex items-center justify-center mb-1.5">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-neutral-400">18+ 制限サムネイル</span>
+                        </div>
+                    `;
+                } else if (isR18Locked && maskType === 'blur') {
+                    thumbnailHtml = `
+                        <img src="${video.thumbnail}" alt="${escapeHtml(video.title)}" 
+                            class="w-full h-full object-cover blur-xl scale-125 brightness-50 transition-transform duration-300">
+                        <div class="absolute inset-0 bg-black/30 flex flex-col items-center justify-center p-3 text-center">
+                            <div class="w-10 h-10 rounded-full bg-black/70 border border-rose-500/50 text-rose-500 flex items-center justify-center mb-1.5 backdrop-blur-sm">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-white drop-shadow">18+ 制限コンテンツ</span>
+                        </div>
+                    `;
+                } else {
+                    thumbnailHtml = `
+                        <img src="${video.thumbnail}" alt="${escapeHtml(video.title)}" 
+                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div class="w-12 h-12 rounded-full bg-hub-orange text-black flex items-center justify-center shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
+                                <svg class="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                <article onclick="openVideoPlayer('${video.id}')" class="group cursor-pointer flex flex-col bg-hub-card rounded-xl overflow-hidden border border-hub-border hover:border-hub-orange/70 transition-all duration-200 shadow-md hover:shadow-xl">
+                    <!-- サムネイルエリア -->
+                    <div class="relative aspect-video bg-black overflow-hidden">
+                        ${thumbnailHtml}
+
+                        <!-- 左上バッジ群（HOT / 18+ / プライベート） -->
+                        <div class="absolute top-2 left-2 flex items-center gap-1 z-10">
+                            ${isHot ? `<span class="px-1.5 py-0.5 rounded bg-hub-orange text-black text-[10px] font-black tracking-wider shadow">HOT</span>` : ''}
+                            ${video.isR18 ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black shadow">18+</span>` : ''}
+                            ${video.isPrivate ? `<span class="px-1.5 py-0.5 rounded bg-amber-500 text-black text-[10px] font-black shadow">PRIVATE</span>` : ''}
+                        </div>
+
+                        <!-- 右下再生時間＆HDバッジ -->
+                        <div class="absolute bottom-2 right-2 flex items-center gap-1 bg-black/85 px-1.5 py-0.5 rounded text-[11px] font-mono font-bold text-white z-10">
+                            <span class="text-hub-orange text-[9px] font-black border border-hub-orange/50 px-1 rounded-sm">HD</span>
+                            <span>${formatDuration(video.duration)}</span>
+                        </div>
+                    </div>
+
+                    <!-- カード情報エリア -->
+                    <div class="p-3.5 flex-1 flex flex-col justify-between">
+                        <h3 class="text-sm font-bold text-white group-hover:text-hub-orange transition line-clamp-2 leading-snug mb-2">
+                            ${escapeHtml(video.title)}
+                        </h3>
+                        
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between text-xs text-neutral-400">
+                                <span class="font-medium text-neutral-300 flex items-center gap-1">
+                                    MyChannel
+                                    <svg class="w-3.5 h-3.5 text-hub-orange" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </span>
+                                <span class="text-neutral-500">${video.category}</span>
+                            </div>
+                            <div class="flex items-center justify-between text-[11px] text-neutral-500">
+                                <span>${video.views.toLocaleString()} 回視聴 • 👍 ${video.likes}</span>
+                                <span>${formatRelativeDate(video.createdAt)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 6. オリジナル・カスタム動画プレーヤー制御
+        // ==========================================
+        const videoEl = document.getElementById('mainVideoElement');
+        const playerWrapper = document.getElementById('customPlayerWrapper');
+        const centerPlayOverlay = document.getElementById('centerPlayOverlay');
+        const playerR18LockOverlay = document.getElementById('playerR18LockOverlay');
+        const seekBarContainer = document.getElementById('seekBarContainer');
+        const progressBar = document.getElementById('progressBar');
+        const bufferBar = document.getElementById('bufferBar');
+        const seekThumb = document.getElementById('seekThumb');
+        const seekTooltip = document.getElementById('seekTooltip');
+
+        async function openVideoPlayer(videoId) {
+            try {
+                const record = await getVideoRecordById(videoId);
+                if (!record) {
+                    showToast('動画データが見つかりませんでした', 'error');
+                    return;
+                }
+
+                // プライベート動画の権限確認
+                if (record.isPrivate && !APP_STATE.isPrivateUnlocked) {
+                    requestAuth('private', record.id);
+                    return;
+                }
+
+                // 既存のBlob URLを解放
+                if (APP_STATE.currentObjectUrl) {
+                    URL.revokeObjectURL(APP_STATE.currentObjectUrl);
+                    APP_STATE.currentObjectUrl = null;
+                }
+
+                APP_STATE.currentVideoId = record.id;
+
+                // プレーヤーUIにメタ情報反映
+                document.getElementById('playerVideoTitle').textContent = record.title;
+                document.getElementById('playerVideoViews').textContent = `${(record.views || 0).toLocaleString()} 回視聴`;
+                document.getElementById('playerVideoDate').textContent = new Date(record.createdAt).toLocaleDateString('ja-JP');
+                document.getElementById('playerVideoCategory').textContent = record.category;
+                document.getElementById('playerVideoLikes').textContent = record.likes || 0;
+
+                document.getElementById('playerBadgePrivate').classList.toggle('hidden', !record.isPrivate);
+                document.getElementById('playerBadgeR18').classList.toggle('hidden', !record.isR18);
+
+                document.getElementById('playerSection').classList.remove('hidden');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+
+                // R18動画かつ未ログインの場合：プレーヤー内にロック表示とログイン案内を出す
+                if (record.isR18 && !APP_STATE.isR18Enabled) {
+                    videoEl.pause();
+                    videoEl.removeAttribute('src');
+                    videoEl.load();
+                    playerR18LockOverlay.classList.remove('hidden');
+                    centerPlayOverlay.classList.add('hidden');
+                    return;
+                }
+
+                // ログイン済み（または通常動画）：ロックオーバーレイを隠して再生開始
+                playerR18LockOverlay.classList.add('hidden');
+                centerPlayOverlay.classList.remove('hidden');
+
+                APP_STATE.currentObjectUrl = URL.createObjectURL(record.blob);
+
+                // 再生回数をカウントアップしてDB更新
+                record.views = (record.views || 0) + 1;
+                await saveVideoToDB(record);
+                const cached = APP_STATE.videos.find(v => v.id === record.id);
+                if (cached) cached.views = record.views;
+                document.getElementById('playerVideoViews').textContent = `${record.views.toLocaleString()} 回視聴`;
+
+                // 再生速度リセット
+                APP_STATE.currentSpeedIdx = 1;
+                videoEl.playbackRate = 1.0;
+                document.getElementById('btnSpeed').textContent = '1.0x';
+
+                // 動画ソースセット＆自動再生
+                videoEl.src = APP_STATE.currentObjectUrl;
+                await videoEl.play();
+                renderVideoGrid();
+            } catch (err) {
+                console.error(err);
+                showToast('動画の読み込みに失敗しました', 'error');
+            }
+        }
+
+        // プレーヤー内のロック画面からログインボタンを押したときの処理
+        function loginFromPlayerLock() {
+            requestAuth('r18', APP_STATE.currentVideoId);
+        }
+
+        function closePlayer() {
+            videoEl.pause();
+            videoEl.removeAttribute('src');
+            videoEl.load();
+            if (APP_STATE.currentObjectUrl) {
+                URL.revokeObjectURL(APP_STATE.currentObjectUrl);
+                APP_STATE.currentObjectUrl = null;
+            }
+            APP_STATE.currentVideoId = null;
+            playerR18LockOverlay.classList.add('hidden');
+            document.getElementById('playerSection').classList.add('hidden');
+        }
+
+        function togglePlayPause() {
+            if (!videoEl.src) return;
+            if (videoEl.paused || videoEl.ended) {
+                videoEl.play();
+            } else {
+                videoEl.pause();
+            }
+        }
+
+        function skipVideo(seconds) {
+            if (!videoEl.src) return;
+            videoEl.currentTime = Math.max(0, Math.min(videoEl.duration || 0, videoEl.currentTime + seconds));
+            
+            const el = seconds < 0 ? document.getElementById('skipFeedbackLeft') : document.getElementById('skipFeedbackRight');
+            el.classList.remove('hidden');
+            clearTimeout(el._timer);
+            el._timer = setTimeout(() => el.classList.add('hidden'), 600);
+        }
+
+        function cyclePlaybackSpeed() {
+            APP_STATE.currentSpeedIdx = (APP_STATE.currentSpeedIdx + 1) % APP_STATE.playbackSpeeds.length;
+            const speed = APP_STATE.playbackSpeeds[APP_STATE.currentSpeedIdx];
+            videoEl.playbackRate = speed;
+            document.getElementById('btnSpeed').textContent = `${speed.toFixed(speed % 1 === 0 ? 1 : 2)}x`;
+        }
+
+        async function togglePiP() {
+            try {
+                if (document.pictureInPictureElement) {
+                    await document.exitPictureInPicture();
+                } else if (document.pictureInPictureEnabled && videoEl.src) {
+                    await videoEl.requestPictureInPicture();
+                }
+            } catch (e) {
+                showToast('ピクチャーインピクチャーを利用できません', 'error');
+            }
+        }
+
+        function toggleTheaterMode() {
+            APP_STATE.isTheaterMode = !APP_STATE.isTheaterMode;
+            const container = document.getElementById('playerContainer');
+            if (APP_STATE.isTheaterMode) {
+                container.classList.add('max-w-none');
+                videoEl.parentElement.classList.remove('aspect-video');
+                videoEl.parentElement.style.height = '72vh';
+            } else {
+                container.classList.remove('max-w-none');
+                videoEl.parentElement.classList.add('aspect-video');
+                videoEl.parentElement.style.height = '';
+            }
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                playerWrapper.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        // Videoイベントリスナー群
+        videoEl.addEventListener('click', togglePlayPause);
+        document.getElementById('btnPlayPause').addEventListener('click', togglePlayPause);
+
+        videoEl.addEventListener('play', () => {
+            playerWrapper.classList.remove('paused');
+            centerPlayOverlay.classList.add('opacity-0');
+            document.getElementById('iconPlay').classList.add('hidden');
+            document.getElementById('iconPause').classList.remove('hidden');
+        });
+
+        videoEl.addEventListener('pause', () => {
+            playerWrapper.classList.add('paused');
+            centerPlayOverlay.classList.remove('opacity-0');
+            document.getElementById('iconPlay').classList.remove('hidden');
+            document.getElementById('iconPause').classList.add('hidden');
+        });
+
+        videoEl.addEventListener('timeupdate', () => {
+            const current = videoEl.currentTime || 0;
+            const duration = videoEl.duration || 0;
+            const percent = duration > 0 ? (current / duration) * 100 : 0;
+
+            progressBar.style.width = `${percent}%`;
+            seekThumb.style.left = `${percent}%`;
+            document.getElementById('timeCurrent').textContent = formatDuration(current);
+            document.getElementById('timeTotal').textContent = formatDuration(duration);
+        });
+
+        videoEl.addEventListener('progress', () => {
+            if (videoEl.buffered.length > 0 && videoEl.duration > 0) {
+                const bufferedEnd = videoEl.buffered.end(videoEl.buffered.length - 1);
+                const percent = (bufferedEnd / videoEl.duration) * 100;
+                bufferBar.style.width = `${percent}%`;
+            }
+        });
+
+        // シークバー操作
+        let isSeeking = false;
+        function updateSeekPosition(clientX) {
+            const rect = seekBarContainer.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            if (videoEl.duration) {
+                videoEl.currentTime = ratio * videoEl.duration;
+            }
+        }
+
+        seekBarContainer.addEventListener('mousedown', (e) => {
+            isSeeking = true;
+            updateSeekPosition(e.clientX);
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (isSeeking) updateSeekPosition(e.clientX);
+        });
+        window.addEventListener('mouseup', () => {
+            isSeeking = false;
+        });
+
+        seekBarContainer.addEventListener('touchstart', (e) => {
+            isSeeking = true;
+            updateSeekPosition(e.touches[0].clientX);
+        }, { passive: true });
+        seekBarContainer.addEventListener('touchmove', (e) => {
+            if (isSeeking) updateSeekPosition(e.touches[0].clientX);
+        }, { passive: true });
+        seekBarContainer.addEventListener('touchend', () => {
+            isSeeking = false;
+        });
+
+        seekBarContainer.addEventListener('mousemove', (e) => {
+            const rect = seekBarContainer.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            const previewTime = (videoEl.duration || 0) * ratio;
+            seekTooltip.textContent = formatDuration(previewTime);
+            seekTooltip.style.left = `${ratio * 100}%`;
+            seekTooltip.classList.remove('hidden');
+        });
+        seekBarContainer.addEventListener('mouseleave', () => {
+            seekTooltip.classList.add('hidden');
+        });
+
+        // 音量コントロール
+        const volumeSlider = document.getElementById('volumeSlider');
+        const btnMute = document.getElementById('btnMute');
+
+        volumeSlider.addEventListener('input', (e) => {
+            videoEl.volume = parseFloat(e.target.value);
+            videoEl.muted = videoEl.volume === 0;
+            updateVolumeIcon();
+        });
+
+        btnMute.addEventListener('click', () => {
+            videoEl.muted = !videoEl.muted;
+            if (!videoEl.muted && videoEl.volume === 0) {
+                videoEl.volume = 0.5;
+                volumeSlider.value = 0.5;
+            }
+            updateVolumeIcon();
+        });
+
+        function updateVolumeIcon() {
+            const isMuted = videoEl.muted || videoEl.volume === 0;
+            document.getElementById('iconVolHigh').classList.toggle('hidden', isMuted);
+            document.getElementById('iconVolMute').classList.toggle('hidden', !isMuted);
+        }
+
+        // キーボードショートカット
+        document.addEventListener('keydown', (e) => {
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+            if (!APP_STATE.currentVideoId || !videoEl.src) return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                togglePlayPause();
+            } else if (e.code === 'ArrowLeft') {
+                e.preventDefault();
+                skipVideo(-10);
+            } else if (e.code === 'ArrowRight') {
+                e.preventDefault();
+                skipVideo(10);
+            } else if (e.code === 'KeyM') {
+                btnMute.click();
+            } else if (e.code === 'KeyF') {
+                toggleFullscreen();
+            }
+        });
+
+        // いいね＆削除アクション
+        async function likeCurrentVideo() {
+            if (!APP_STATE.currentVideoId) return;
+            const record = await getVideoRecordById(APP_STATE.currentVideoId);
+            if (!record) return;
+
+            record.likes = (record.likes || 0) + 1;
+            await saveVideoToDB(record);
+
+            const cached = APP_STATE.videos.find(v => v.id === record.id);
+            if (cached) cached.likes = record.likes;
+
+            document.getElementById('playerVideoLikes').textContent = record.likes;
+            renderVideoGrid();
+            showToast('高評価しました！', 'success');
+        }
+
+        function confirmDeleteCurrentVideo() {
+            if (!APP_STATE.currentVideoId) return;
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+
+            document.getElementById('btnConfirmDelete').onclick = async () => {
+                const targetId = APP_STATE.currentVideoId;
+                closeConfirmModal();
+                closePlayer();
+                await deleteVideoFromDB(targetId);
+                APP_STATE.videos = APP_STATE.videos.filter(v => v.id !== targetId);
+                renderVideoGrid();
+                showToast('動画をローカルストレージから削除しました', 'info');
+            };
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        function playRandomVideo() {
+            const list = getFilteredVideos();
+            if (list.length === 0) {
+                showToast('再生可能な動画がありません', 'error');
+                return;
+            }
+            const randomVideo = list[Math.floor(Math.random() * list.length)];
+            openVideoPlayer(randomVideo.id);
+        }
+
+        // ==========================================
+        // 7. プライベートアップロード機能
+        // ==========================================
+        const uploadModal = document.getElementById('uploadModal');
+        const dropZone = document.getElementById('dropZone');
+        const videoFileInput = document.getElementById('videoFileInput');
+
+        function openUploadModal() {
+            document.getElementById('uploadForm').reset();
+            document.getElementById('selectedFileName').textContent = 'クリックして動画ファイルを選択、またはドロップ';
+            document.getElementById('videoPrivateCheck').checked = (APP_STATE.currentTab === 'private');
+            uploadModal.classList.remove('hidden');
+        }
+
+        function closeUploadModal() {
+            uploadModal.classList.add('hidden');
+        }
+
+        dropZone.addEventListener('click', () => videoFileInput.click());
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-hub-orange', 'bg-neutral-900');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-hub-orange', 'bg-neutral-900');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-hub-orange', 'bg-neutral-900');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                videoFileInput.files = e.dataTransfer.files;
+                handleFileSelection(e.dataTransfer.files[0]);
+            }
+        });
+
+        videoFileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleFileSelection(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelection(file) {
+            document.getElementById('selectedFileName').textContent = `選択済み: ${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`;
+            const titleInput = document.getElementById('videoTitleInput');
+            if (!titleInput.value) {
+                titleInput.value = file.name.replace(/\.[^/.]+$/, "");
+            }
+        }
+
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const file = videoFileInput.files[0];
+            if (!file) {
+                showToast('動画ファイルを選択してください', 'error');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitUploadBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<span class="animate-spin inline-block w-4 h-4 border-2 border-black border-t-transparent rounded-full"></span> 処理中...`;
+
+            try {
+                const title = document.getElementById('videoTitleInput').value.trim() || file.name;
+                const category = document.getElementById('videoCategoryInput').value;
+                const isPrivate = document.getElementById('videoPrivateCheck').checked;
+                const isR18 = document.getElementById('videoR18Check').checked;
+
+                const meta = await extractVideoMetadata(file);
+
+                const record = {
+                    id: 'vid_' + Date.now(),
+                    title: title,
+                    category: category,
+                    blob: file,
+                    thumbnail: meta.thumbnail,
+                    duration: meta.duration,
+                    views: 0,
+                    likes: 0,
+                    isPrivate: isPrivate,
+                    isR18: isR18,
+                    createdAt: Date.now()
+                };
+
+                await saveVideoToDB(record);
+                await loadAllVideosFromDB();
+
+                closeUploadModal();
+                renderVideoGrid();
+
+                if (isPrivate) {
+                    showToast('プライベート保管庫にアップロードしました（閲覧には認証が必要です）', 'success');
+                } else if (isR18 && !APP_STATE.isR18Enabled) {
+                    showToast('18+対象として保存しました（未ログイン時はサムネが保護されます）', 'info');
+                } else {
+                    showToast('動画をローカルプラットフォームに公開しました！', 'success');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('アップロード処理に失敗しました（容量上限の可能性があります）', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<span>保存して公開</span>`;
+            }
+        });
+
+        // ==========================================
+        // 8. パスワード認証・R18ログイン・パスワードリセット制御
+        // ==========================================
+        function handleR18Toggle() {
+            if (APP_STATE.isR18Enabled) {
+                // ログアウト（ロック状態に戻す）
+                APP_STATE.isR18Enabled = false;
+                updateSecurityUI();
+                renderVideoGrid();
+
+                // 現在開いている動画がR18なら即座にプレーヤー内をロック画面に切り替え
+                const current = APP_STATE.videos.find(v => v.id === APP_STATE.currentVideoId);
+                if (current && current.isR18) {
+                    openVideoPlayer(current.id);
+                }
+                showToast('18+ ログアウトしました（サムネイルと視聴がロックされました）', 'info');
+            } else {
+                requestAuth('r18', null);
+            }
+        }
+
+        function requestAuth(actionType, targetVideoId = null) {
+            APP_STATE.pendingAuthAction = actionType;
+            APP_STATE.pendingVideoIdAfterAuth = targetVideoId;
+
+            const modal = document.getElementById('authModal');
+            const title = document.getElementById('authModalTitle');
+            const desc = document.getElementById('authModalDesc');
+            const input = document.getElementById('authPasswordInput');
+            const errorMsg = document.getElementById('authErrorMsg');
+
+            input.value = '';
+            errorMsg.classList.add('hidden');
+            toggleAuthResetConfirm(false);
+
+            if (actionType === 'r18') {
+                title.innerHTML = `<span class="px-1.5 py-0.5 rounded text-xs font-black bg-rose-600 text-white">18+</span> 制限コンテンツ ログイン`;
+                desc.textContent = '18+ コンテンツを視聴・表示するには、パスワードを入力してログインしてください。';
+            } else {
+                title.innerHTML = `🔒 プライベート認証`;
+                desc.textContent = 'プライベートビデオのロックを解除するにはパスワードを入力してください。';
+            }
+
+            modal.classList.remove('hidden');
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function closeAuthModal() {
+            document.getElementById('authModal').classList.add('hidden');
+            APP_STATE.pendingAuthAction = null;
+            APP_STATE.pendingVideoIdAfterAuth = null;
+        }
+
+        document.getElementById('authForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inputPwd = document.getElementById('authPasswordInput').value;
+            const errorMsg = document.getElementById('authErrorMsg');
+
+            if (inputPwd === getMasterPassword()) {
+                const action = APP_STATE.pendingAuthAction;
+                const videoIdToPlay = APP_STATE.pendingVideoIdAfterAuth;
+                closeAuthModal();
+
+                if (action === 'r18') {
+                    APP_STATE.isR18Enabled = true;
+                    updateSecurityUI();
+                    renderVideoGrid();
+                    showToast('18+ コンテンツにログインしました', 'success');
+
+                    // プレーヤーのロック画面からログインした場合はそのまま動画を再生開始
+                    if (videoIdToPlay) {
+                        openVideoPlayer(videoIdToPlay);
+                    }
+                } else if (action === 'private') {
+                    APP_STATE.isPrivateUnlocked = true;
+                    updateSecurityUI();
+                    switchTab('private');
+                    showToast('プライベートエリアのロックを解除しました', 'success');
+
+                    if (videoIdToPlay) {
+                        openVideoPlayer(videoIdToPlay);
+                    }
+                }
+            } else {
+                errorMsg.classList.remove('hidden');
+                document.getElementById('authPasswordInput').select();
+            }
+        });
+
+        // パスワード忘却時のリセット確認UI切り替え（認証モーダル内）
+        function toggleAuthResetConfirm(show) {
+            document.getElementById('btnShowAuthReset').classList.toggle('hidden', show);
+            document.getElementById('authResetConfirmBox').classList.toggle('hidden', !show);
+        }
+
+        // パスワード忘却時のリセット確認UI切り替え（設定モーダル内）
+        function toggleSettingsResetConfirm(show) {
+            document.getElementById('settingsResetTrigger').classList.toggle('hidden', show);
+            document.getElementById('settingsResetConfirmBox').classList.toggle('hidden', !show);
+        }
+
+        // パスワードリセット実行
+        function executePasswordReset() {
+            resetMasterPasswordToDefault();
+            toggleAuthResetConfirm(false);
+            toggleSettingsResetConfirm(false);
+            document.getElementById('authErrorMsg').classList.add('hidden');
+            document.getElementById('authPasswordInput').value = '';
+            showToast('パスワードを初期値（1234）にリセットしました！', 'success');
+        }
+
+        function updateSecurityUI() {
+            const r18Btn = document.getElementById('r18ToggleBtn');
+            const r18Badge = document.getElementById('r18BadgeText');
+            const r18Label = document.getElementById('r18StatusLabel');
+            const r18Lock = document.getElementById('r18LockIcon');
+
+            if (APP_STATE.isR18Enabled) {
+                r18Btn.classList.remove('bg-neutral-900', 'border-neutral-700', 'text-neutral-400');
+                r18Btn.classList.add('bg-rose-950/60', 'border-rose-600', 'text-white');
+                r18Badge.classList.remove('bg-neutral-700', 'text-neutral-300');
+                r18Badge.classList.add('bg-rose-600', 'text-white');
+                r18Label.textContent = 'ログイン中';
+                r18Lock.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/>`;
+                r18Lock.classList.replace('text-neutral-400', 'text-rose-400');
+            } else {
+                r18Btn.classList.add('bg-neutral-900', 'border-neutral-700', 'text-neutral-400');
+                r18Btn.classList.remove('bg-rose-950/60', 'border-rose-600', 'text-white');
+                r18Badge.classList.add('bg-neutral-700', 'text-neutral-300');
+                r18Badge.classList.remove('bg-rose-600', 'text-white');
+                r18Label.textContent = '未ログイン';
+                r18Lock.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>`;
+                r18Lock.classList.replace('text-rose-400', 'text-neutral-400');
+            }
+
+            const privIcon = document.getElementById('privateTabLockIcon');
+            if (APP_STATE.isPrivateUnlocked) {
+                privIcon.classList.replace('text-amber-400', 'text-emerald-400');
+            } else {
+                privIcon.classList.replace('text-emerald-400', 'text-amber-400');
+            }
+        }
+
+        // 設定モーダル関連
+        function openSettingsModal() {
+            document.getElementById('settingPrivateStatus').textContent = APP_STATE.isPrivateUnlocked ? 'ロック解除中' : 'ロック中';
+            document.getElementById('settingPrivateStatus').className = APP_STATE.isPrivateUnlocked ? 'font-bold text-emerald-400' : 'font-bold text-rose-400';
+
+            document.getElementById('settingR18Status').textContent = APP_STATE.isR18Enabled ? 'ログイン中 (表示・視聴可)' : '未ログイン (ロック中)';
+            document.getElementById('settingR18Status').className = APP_STATE.isR18Enabled ? 'font-bold text-rose-400' : 'font-bold text-neutral-400';
+
+            document.getElementById('changePasswordForm').reset();
+            toggleSettingsResetConfirm(false);
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function lockAllSessions() {
+            APP_STATE.isPrivateUnlocked = false;
+            APP_STATE.isR18Enabled = false;
+            updateSecurityUI();
+            closeSettingsModal();
+            closePlayer();
+            if (APP_STATE.currentTab === 'private') {
+                switchTab('private');
+            } else {
+                renderVideoGrid();
+            }
+            showToast('プライベートと18+をすべて再ロック（ログアウト）しました', 'info');
+        }
+
+        document.getElementById('changePasswordForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const current = document.getElementById('currentPwdInput').value;
+            const next = document.getElementById('newPwdInput').value;
+
+            if (current !== getMasterPassword()) {
+                showToast('現在のパスワードが一致しません', 'error');
+                return;
+            }
+            setMasterPassword(next);
+            closeSettingsModal();
+            showToast('マスターパスワードを変更しました', 'success');
+        });
+
+        // ==========================================
+        // 9. 検索＆ヘルパー関数
+        // ==========================================
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+        searchInput.addEventListener('input', (e) => {
+            APP_STATE.searchQuery = e.target.value;
+            clearSearchBtn.classList.toggle('hidden', APP_STATE.searchQuery === '');
+            renderVideoGrid();
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            APP_STATE.searchQuery = '';
+            clearSearchBtn.classList.add('hidden');
+            renderVideoGrid();
+        });
+
+        function formatDuration(seconds) {
+            if (!isFinite(seconds) || seconds < 0) return '00:00';
+            const hrs = Math.floor(seconds / 3600);
+            const mins = Math.floor((seconds % 3600) / 60);
+            const secs = Math.floor(seconds % 60);
+            if (hrs > 0) {
+                return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function formatRelativeDate(timestamp) {
+            const diffSec = Math.floor((Date.now() - timestamp) / 1000);
+            if (diffSec < 60) return 'たった今';
+            if (diffSec < 3600) return `${Math.floor(diffSec / 60)}分前`;
+            if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}時間前`;
+            return `${Math.floor(diffSec / 86400)}日前`;
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-neutral-900 border-hub-orange text-white',
+                error: 'bg-rose-950 border-rose-500 text-white',
+                info: 'bg-neutral-900 border-neutral-600 text-neutral-200'
+            };
+
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-2xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+            
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==========================================
+        // 10. アプリケーション起動処理
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            await initDatabase();
+            await loadAllVideosFromDB();
+            updateSecurityUI();
+            renderVideoGrid();
+        });
+    </script>
+</body>
+</html>
